@@ -31,7 +31,18 @@ async function request(route, payload, publicOnly = false) {
     },
     body: JSON.stringify(payload),
   });
-  let j = await r.json();
+  let raw = await r.text(),
+    j = {};
+  try {
+    j = raw ? JSON.parse(raw) : {};
+  } catch {
+    if (!r.ok)
+      throw Error(
+        r.status === 413
+          ? "Dosya boyutu sunucu sınırını aşıyor. Daha küçük kapak veya oyun dosyası seç."
+          : "Sunucu yanıt veremedi (HTTP " + r.status + "). Tekrar dene.",
+      );
+  }
   if (!r.ok)
     throw Error(
       route.startsWith("/auth")
@@ -39,6 +50,28 @@ async function request(route, payload, publicOnly = false) {
         : j.error || "İşlem gerçekleştirilemedi.",
     );
   return j;
+}
+function setToast(text = "", kind = "") {
+  toast.textContent = text;
+  toast.className = kind;
+  const fs = document.getElementById("formStatus");
+  if (fs) {
+    fs.textContent = text;
+    fs.className = kind;
+  }
+}
+const GAME_CSP =
+  "default-src 'none';script-src 'unsafe-inline' blob:;style-src 'unsafe-inline';img-src data: blob:;media-src data: blob:;font-src data:;base-uri 'none';form-action 'none';object-src 'none'";
+function wrapGameHtml(body) {
+  const meta =
+    '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' +
+    GAME_CSP +
+    '">';
+  const s = String(body || "");
+  if (/<head[^>]*>/i.test(s)) return s.replace(/<head[^>]*>/i, (m) => m + meta);
+  if (/^\s*<!doctype[^>]*>/i.test(s))
+    return s.replace(/^\s*<!doctype[^>]*>/i, (m) => m + meta);
+  return "<!DOCTYPE html>" + meta + s;
 }
 async function api(action, body = {}) {
   return (
@@ -78,16 +111,42 @@ async function catalog() {
   }
 }
 async function openGame(g, preview) {
+  const srcHtml = (html) => {
+    frame.onload = () => {
+      stageLoading.hidden = true;
+      frame.focus();
+    };
+    frame.srcdoc = wrapGameHtml(html);
+  };
+  gameTitle.textContent = g.title + " · " + (g.team || "Atölye oyunu");
+  stageLoading.classList.remove("error");
+  stageRetry.hidden = true;
+  restartGame.hidden = true;
+  stageMessage.textContent = "Oyun yükleniyor…";
+  stageLoading.hidden = false;
+  frame.onload = null;
+  frame.removeAttribute("srcdoc");
+  if (!stage.open) stage.showModal();
   try {
     const { body } = await api(preview ? "preview" : "play", { id: g.id });
-    gameTitle.textContent = g.title + " · " + g.team;
-    frame.srcdoc =
-      `<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' blob:;style-src 'unsafe-inline';img-src data: blob:;media-src data: blob:;font-src data:;base-uri 'none';form-action 'none';object-src 'none'">` +
-      body;
-    stage.showModal();
-    frame.focus();
+    if (!stage.open) return;
+    if (!body) throw Error("Oyun dosyası bulunamadı.");
+    restartGame.hidden = false;
+    restartGame.onclick = () => {
+      stageLoading.classList.remove("error");
+      stageRetry.hidden = true;
+      stageMessage.textContent = "Oyun yeniden başlatılıyor…";
+      stageLoading.hidden = false;
+      frame.removeAttribute("srcdoc");
+      requestAnimationFrame(() => srcHtml(body));
+    };
+    srcHtml(body);
   } catch (e) {
-    alert(msg(e));
+    if (!stage.open) return;
+    stageLoading.classList.add("error");
+    stageMessage.textContent = msg(e);
+    stageRetry.hidden = false;
+    stageRetry.onclick = () => openGame(g, preview);
   }
 }
 function signout() {
@@ -181,13 +240,14 @@ function rows(list) {
         let review = data.me.role === "admin";
         return `<div class="entry"><img alt="" src="${esc(g.cover)}"><div class="grow"><b>${esc(g.title)}</b><small>${esc(g.team)} · ${cats[g.category]} · ${new Date(g.modified).toLocaleDateString("tr-TR")}</small>${g.valid_until ? "<small>İzin sonu " + esc(g.valid_until) + " · " + esc(g.permit_code) + "</small>" : ""}${g.feedback ? "<p>" + esc(g.feedback) + "</p>" : ""}</div><span class="chip ${g.state}">${states[g.state]}</span>${action("preview", "Oyna", i)}${mine && g.state === "revision" ? action("replace", "Düzenle", i) : ""}${review && g.state !== "revision" ? action("review", "İncele", i) : ""}</div>`;
       })
-      .join("") || '<div class="empty">Burada henüz oyun yok.</div>'
+      .join("") ||
+    `<div class="empty"><span>Burada henüz oyun yok.</span>${data.me.role === "student" ? "" : action("upload", "＋ Oyun yükle")}</div>`
   );
 }
 function show(name, g = null) {
   tab = name;
   editing = g;
-  toast.textContent = "";
+  setToast("");
   const { me, games: list, site: s } = data;
   names.users =
     "Kullanıcılar" +
@@ -222,7 +282,7 @@ function show(name, g = null) {
       rows(list) +
       "</div>";
   if (name === "upload")
-    html += `<form data-act="submit"><h3>${g ? "Düzeltilmiş sürümü gönder" : "Yeni oyun"}</h3><p>Yalnızca kimlik bilgileri ayıklanmış dosyaları gönder. Başlık, dosya içeriği, yorumlar ve kapağı tek tek kontrol et.</p>${field("Oyun adı", "title", g?.title || "")}${select("Kategori", "category", Object.fromEntries(cats.map((v, i) => [i, v]).slice(1)), g?.category || 8)}<label>Kapak · JPG, PNG veya WebP (en fazla 5 MB)<input name="cover" type="file" accept="image/png,image/jpeg,image/webp" ${g ? "" : "required"}></label><label>Oyun · tek HTML dosyası (en fazla 2 MB)<input name="body" type="file" accept=".html,.htm" required></label><p>Resim, ses, CSS ve JavaScript dosyaya gömülü olmalı. Oyun internet bağlantısı veya hesap gerektirmemeli.</p><label class="tick"><input type="checkbox" name="anonymous" required> Dosyada, kapakta veya başlıkta öğrenci bilgisi ve kişiyi tanımlayacak içerik bulunmadığını kontrol ettim.</label><label class="tick"><input type="checkbox" name="rights" required> Eser, temsil ve gerekli izinler kontrol edildi.</label><a href="izinler.html" target="_blank" rel="noopener">Yayın öncesi kontrol listesi</a>${submit("İncelemeye gönder")}</form>`;
+    html += `<form data-act="submit"><h3>${g ? "Düzeltilmiş sürümü gönder" : "Yeni oyun"}</h3><p>Yalnızca kimlik bilgileri ayıklanmış dosyaları gönder. Başlık, dosya içeriği, yorumlar ve kapağı tek tek kontrol et.</p>${field("Oyun adı", "title", g?.title || "")}${select("Kategori", "category", Object.fromEntries(cats.map((v, i) => [i, v]).slice(1)), g?.category || 8)}<label>Kapak · JPG, PNG veya WebP (en fazla 5 MB)<input name="cover" type="file" accept="image/png,image/jpeg,image/webp" ${g ? "" : "required"}></label><label>Oyun · tek HTML dosyası (en fazla 2 MB)<input name="body" type="file" accept=".html,.htm" required></label><p>Resim, ses, CSS ve JavaScript dosyaya gömülü olmalı. Oyun internet bağlantısı veya hesap gerektirmemeli.</p><label class="tick"><input type="checkbox" name="anonymous" required> Dosyada, kapakta veya başlıkta öğrenci bilgisi ve kişiyi tanımlayacak içerik bulunmadığını kontrol ettim.</label><label class="tick"><input type="checkbox" name="rights" required> Eser, temsil ve gerekli izinler kontrol edildi.</label><a href="izinler.html" target="_blank" rel="noopener">Yayın öncesi kontrol listesi</a>${submit("İncelemeye gönder")}<div id="formStatus" role="status" aria-live="polite"></div></form>`;
   if (name === "edit")
     html += `<form data-act="settings">${field("Ana başlık", "headline", s.headline, 32)}${field("Vurgulu satır", "accent", s.accent, 32)}${field("Açıklama", "intro", s.intro, 150)}<label>Duyuru (isteğe bağlı)<input name="notice" maxlength="180" value="${esc(s.notice)}"></label>${select("Kapak görseli", "banner", { evren: "Seçilen temanın görseli", sergi: "Oyun tasarlayan öğrenciler" }, s.banner)}${select("Yayımlanmış oyun yoksa", "demos", { yes: "Örnek oyunları göster", no: "Sergi mesajı göster" }, s.demos ? "yes" : "no")}${submit("Değişiklikleri yayımla")}</form>`;
   if (name === "users")
@@ -268,8 +328,8 @@ panel.addEventListener("click", (e) => {
   if (go === "replace") return show("upload", g);
   if (go === "review") {
     editing = g;
-    toast.textContent = "";
-    page.innerHTML = `<h2>Oyun incelemesi</h2><form data-act="review"><h3>${esc(g.title)} · ${esc(g.team)}</h3>${action("preview", "Oyunu dene", idx)}<p>Dosyayı dene, kişisel bilgileri ve hakları kontrol et. Notlara öğrenci bilgisi yazma.</p><label>Geri bildirim<textarea maxlength="600" name="feedback"></textarea></label><button name="state" value="revision">${g.state === "published" ? "Yayından kaldır ve düzeltme iste" : "Düzeltme iste"}</button>${g.state === "pending" ? '<label>Anonim izin kayıt kodu<input name="permit"  maxlength="32" placeholder="Örn. ESER-024"></label><label>İznin geçerli olduğu son gün<input type="date" name="until"></label><label class="tick"><input type="checkbox" name="cleared"> Eser hakları, gerekli veli ve kurum izinleri, güvenlik ve anonimlik kontrol edildi.</label><button class="login" name="state" value="published">Onayla ve yayımla</button>' : ""}</form>`;
+    setToast("");
+    page.innerHTML = `<div class="review-head"><h2>Oyun incelemesi</h2>${action("projects", "← Oyunlara dön")}</div><form data-act="review"><h3>${esc(g.title)} · ${esc(g.team)}</h3>${action("preview", "▶ Oyunu dene", idx)}<p>Dosyayı dene, kişisel bilgileri ve hakları kontrol et. Notlara öğrenci bilgisi yazma.</p><label>Geri bildirim<textarea maxlength="600" name="feedback">${esc(g.feedback || "")}</textarea></label><button name="state" value="revision">${g.state === "published" ? "Yayından kaldır ve düzeltme iste" : "Düzeltme iste"}</button>${g.state === "pending" ? '<div class="publish-box"><strong>Yayın onayı</strong><label>Anonim izin kayıt kodu<input name="permit" maxlength="32" placeholder="Örn. ESER-024"></label><label>İznin geçerli olduğu son gün<input type="date" name="until"></label><label class="tick"><input type="checkbox" name="cleared"> Eser hakları, gerekli veli ve kurum izinleri, güvenlik ve anonimlik kontrol edildi.</label><button class="login" name="state" value="published">Onayla ve yayımla</button></div>' : ""}<div id="formStatus" role="status" aria-live="polite"></div></form>`;
     return;
   }
   show(go);
@@ -279,48 +339,95 @@ panel.addEventListener("click", (e) => {
     sel.dispatchEvent(new Event("change"));
   }
 });
+async function decodeImage(file) {
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bm = await createImageBitmap(file);
+      return {
+        img: bm,
+        w: bm.width,
+        h: bm.height,
+        done: () => bm.close?.(),
+      };
+    } catch {}
+  }
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () =>
+      resolve({
+        img: im,
+        w: im.naturalWidth,
+        h: im.naturalHeight,
+        done: () => URL.revokeObjectURL(url),
+      });
+    im.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(Error("Kapak görseli okunamadı. Geçerli bir JPG, PNG veya WebP dosyası seç."));
+    };
+    im.src = url;
+  });
+}
 async function thumbnail(file) {
-  if (!file.size) return editing?.cover;
+  if (!file || !file.size) return editing?.cover;
   if (file.size > 5242880) throw Error("Kapak 5 MB sınırını aşıyor.");
-  const img = await createImageBitmap(file),
-    c = document.createElement("canvas");
+  const { img, w, h, done } = await decodeImage(file);
+  const c = document.createElement("canvas");
   c.width = 640;
   c.height = 400;
-  const k = Math.max(640 / img.width, 400 / img.height);
+  const k = Math.max(640 / w, 400 / h);
   c.getContext("2d").drawImage(
     img,
-    (640 - img.width * k) / 2,
-    (400 - img.height * k) / 2,
-    img.width * k,
-    img.height * k,
+    (640 - w * k) / 2,
+    (400 - h * k) / 2,
+    w * k,
+    h * k,
   );
-  img.close();
-  return c.toDataURL("image/webp", 0.78);
+  done();
+  let out = "";
+  for (const q of [0.78, 0.62, 0.46, 0.32]) {
+    out = c.toDataURL("image/webp", q);
+    if (!out.startsWith("data:image/webp;base64,"))
+      throw Error(
+        "Bu tarayıcı WebP kapak dönüşümünü desteklemiyor. Lütfen güncel Chrome, Edge veya Firefox kullan.",
+      );
+    if (out.length < 220000) return out;
+  }
+  throw Error(
+    "Kapak görseli sıkıştırılsa da boyut sınırını aşıyor. Daha sade bir görsel seç.",
+  );
 }
 page.onsubmit = async (e) => {
   e.preventDefault();
   const form = e.target,
     a = form.dataset.act,
     b = Object.fromEntries(new FormData(form)),
-    btn = e.submitter;
-  btn.disabled = true;
-  toast.textContent = "Kaydediliyor…";
+    btn =
+      e.submitter ||
+      form.querySelector('button[type="submit"],button.login,button');
+  if (btn) btn.disabled = true;
+  setToast(a === "submit" ? "Oyun hazırlanıyor ve yükleniyor…" : "Kaydediliyor…");
   try {
     if (a === "decision") {
-      const approve = btn.value === "approve";
+      const approve = btn?.value === "approve";
       if (
         !confirm(
           approve
             ? "Öğretmen bilgilerini ve veri işleme koşullarını kontrol ettiniz mi? Onayınızla doğrulama bağlantısı gönderilecek."
             : "Başvuru silinsin mi? E-posta gönderilmeyecek.",
         )
-      )
+      ) {
+        setToast("");
         return;
+      }
       await api(btn.value, { id: b.id, informed: approve });
       await loadPanel("users");
-      toast.textContent = approve
-        ? "Başvuru onaylandı ve doğrulama iletisi gönderildi."
-        : "Başvuru reddedildi.";
+      setToast(
+        approve
+          ? "Başvuru onaylandı ve doğrulama iletisi gönderildi."
+          : "Başvuru reddedildi.",
+        "ok",
+      );
       return;
     }
     if (a === "account") b.informed = b.informed === "on";
@@ -328,11 +435,17 @@ page.onsubmit = async (e) => {
     if (a === "submit") {
       b.anonymous = b.anonymous === "on";
       b.rights = b.rights === "on";
+      if (!b.body || !b.body.size) throw Error("Bir HTML oyun dosyası seç.");
       if (b.body.size > 2097152) throw Error("Oyun 2 MB sınırını aşıyor.");
       b.id = editing?.id;
       b.category = +b.category;
       b.cover = await thumbnail(b.cover);
+      if (!b.cover) throw Error("Kapak görseli seç.");
       b.body = await b.body.text();
+      if (new TextEncoder().encode(b.body).length > 2097152)
+        throw Error("Oyun dosyası 2 MB sınırını aşıyor.");
+      if (!/<(html|body|script|canvas|div|main|!doctype)\b/i.test(b.body))
+        throw Error("Seçilen dosya geçerli bir HTML oyun dosyası gibi görünmüyor.");
     }
     if (a === "review")
       Object.assign(b, {
@@ -359,16 +472,18 @@ page.onsubmit = async (e) => {
         );
     } else await api(a, b);
     await loadPanel(["review", "submit"].includes(a) ? "projects" : tab);
-    toast.textContent =
+    setToast(
       a === "account"
         ? "Davet Resend tarafından kabul edildi."
         : a === "submit"
           ? "Oyun incelemeye gönderildi."
-          : "Değişiklikler kaydedildi.";
+          : "Değişiklikler kaydedildi.",
+      "ok",
+    );
   } catch (err) {
-    toast.textContent = msg(err);
+    setToast(msg(err), "error");
   } finally {
-    btn.disabled = false;
+    if (btn) btn.disabled = false;
   }
 };
 if (token()) enter.textContent = "Panelim";

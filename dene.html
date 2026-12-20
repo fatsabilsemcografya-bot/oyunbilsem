@@ -1,10 +1,58 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Oyunumu dene · OynayaBİLSEM</title><link rel="stylesheet" href="bilgi.css"></head><body><nav><a href="/" class="identity">Oynaya<span>BİLSEM</span></a><a href="/">← Sergiye dön</a></nav><main><header><small>ÖĞRENCİ ATÖLYESİ</small><h1>Oyunumu dene</h1></header><article style="margin:18px 0"><p>Dosyanı kendi cihazında dene.</p>Bu sayfa seçtiğin oyunu sunucuya yüklemez. Yalnızca kendi hazırladığın, kişisel bilgi içermeyen ve çevrimdışı çalışan tek bir HTML dosyası seç. Başkasından gelen dosyaları çalıştırma.<label>Oyun dosyası (en fazla 2 MB) <input id="file" style="max-width:100%" type="file" accept=".html,.htm"></label><button id="run">Oyunu dene</button> <button id="stop" hidden>Kapat</button><p id="message" role="status"></p>
-<iframe title="Yerel oyun" referrerpolicy="no-referrer" sandbox="allow-scripts" hidden style="width:100%;height:70vh;border:1px solid #ccd;border-radius:12px"></iframe>
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Oyunumu dene · OynayaBİLSEM</title><link rel="stylesheet" href="bilgi.css"><style>
+.tester-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0}
+.tester-controls button.secondary{background:#eef1fb;color:#27345a;border:1px solid #d5dcf0}
+.stage-wrap{margin:16px 0;border:1px solid #d5dcf0;border-radius:14px;overflow:hidden;background:#0f172a}
+.stage-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;background:#f8f9fe;border-bottom:1px solid #dce2f0;color:#171e41}
+.stage-bar b{margin-right:auto;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage-bar .actions{display:flex;gap:8px;flex-wrap:wrap}
+.stage-bar button{padding:8px 12px;font-size:14px;background:#eef1fb;color:#27345a;border:1px solid #d5dcf0;border-radius:10px}
+.stage-bar #stop{background:#ffe8ed;color:#9b1c3c;border-color:#f6c2cf}
+.stage-wrap:fullscreen{border-radius:0;display:flex;flex-direction:column;height:100vh}
+.stage-wrap:fullscreen iframe{flex:1;height:auto}
+#message{font-weight:800;color:#4530ab;min-height:24px}
+#message.error{color:#9a1d39}
+iframe#localFrame{width:100%;height:70vh;border:0;display:block;background:#fff}
+</style></head><body><nav><a href="/" class="identity">Oynaya<span>BİLSEM</span></a><a href="/">← Sergiye dön</a></nav><main><header><small>ÖĞRENCİ ATÖLYESİ</small><h1>Oyunumu dene</h1></header><article style="margin:18px 0"><p>Dosyanı kendi cihazında dene.</p><p>Bu sayfa seçtiğin oyunu sunucuya yüklemez. Yalnızca kendi hazırladığın, kişisel bilgi içermeyen ve çevrimdışı çalışan tek bir HTML dosyası seç. Başkasından gelen dosyaları çalıştırma.</p><label>Oyun dosyası (en fazla 2 MB) <input id="file" style="max-width:100%;margin-top:6px;display:block" type="file" accept=".html,.htm"></label><div class="tester-controls"><button type="button" id="run">▶ Oyunu dene</button></div><p id="message" role="status" aria-live="polite"></p>
+<div id="stageWrap" class="stage-wrap" hidden><div class="stage-bar"><b id="fileTitle">Yerel oyun</b><div class="actions"><button type="button" id="restart">↻ Yeniden başlat</button><button type="button" id="expand">Tam ekran</button><button type="button" id="stop">Kapat ×</button></div></div><iframe id="localFrame" title="Yerel oyun" referrerpolicy="no-referrer" sandbox="allow-scripts" allow="fullscreen"></iframe></div>
 <p>Sergiye katılmak için öğretmeninle görüş. <a href="izinler.html">Yayın izinleri</a> · <a href="guvenlik.html">Güvenlik kuralları</a></p></article></main>
 <script>
-const frame=document.querySelector('iframe'),closeGame=document.getElementById('stop')
-closeGame.onclick=()=>{frame.removeAttribute('srcdoc');frame.hidden=closeGame.hidden=true}
-run.onclick=async()=>{const f=file.files[0];if(!f||f.size>2097152||!f.name.match(/\.html?$/i)){message.textContent='En fazla 2 MB boyutunda bir HTML dosyası seç.';return}
-message.textContent='';frame.srcdoc=`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' blob:;style-src 'unsafe-inline';img-src data: blob:;media-src data: blob:;font-src data:;base-uri 'none';form-action 'none'">`+await f.text()
-frame.hidden=closeGame.hidden=false;frame.focus()}
+const frame=document.getElementById('localFrame'),wrap=document.getElementById('stageWrap'),closeGame=document.getElementById('stop'),restartBtn=document.getElementById('restart'),expandBtn=document.getElementById('expand'),fileTitle=document.getElementById('fileTitle'),msgEl=document.getElementById('message');
+const GAME_CSP="default-src 'none';script-src 'unsafe-inline' blob:;style-src 'unsafe-inline';img-src data: blob:;media-src data: blob:;font-src data:;base-uri 'none';form-action 'none'";
+let lastHtml='';
+function wrapGameHtml(body){
+  const meta='<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+GAME_CSP+'">';
+  const s=String(body||'');
+  if(/<head[^>]*>/i.test(s))return s.replace(/<head[^>]*>/i,m=>m+meta);
+  if(/^\s*<!doctype[^>]*>/i.test(s))return s.replace(/^\s*<!doctype[^>]*>/i,m=>m+meta);
+  return '<!doctype html>'+meta+s;
+}
+function loadHtml(html){
+  msgEl.classList.remove('error');
+  msgEl.textContent='Oyun yükleniyor…';
+  frame.onload=()=>{msgEl.textContent='';frame.focus()};
+  frame.srcdoc=wrapGameHtml(html);
+}
+expandBtn.hidden=!document.fullscreenEnabled;
+expandBtn.onclick=()=>{if(document.fullscreenElement===wrap)document.exitFullscreen?.();else wrap.requestFullscreen?.()};
+document.addEventListener('fullscreenchange',()=>{expandBtn.textContent=document.fullscreenElement===wrap?'Küçült':'Tam ekran'});
+closeGame.onclick=()=>{frame.onload=null;frame.removeAttribute('srcdoc');wrap.hidden=true;msgEl.textContent='';if(document.fullscreenElement===wrap)document.exitFullscreen?.()};
+restartBtn.onclick=()=>{if(!lastHtml)return;frame.removeAttribute('srcdoc');requestAnimationFrame(()=>loadHtml(lastHtml))};
+run.onclick=async()=>{
+  const f=file.files[0];
+  if(!f||f.size>2097152||!f.name.match(/\.html?$/i)){
+    msgEl.classList.add('error');
+    msgEl.textContent='En fazla 2 MB boyutunda bir HTML dosyası seç.';
+    return;
+  }
+  const text=await f.text();
+  if(new TextEncoder().encode(text).length>2097152||!/<(html|body|script|canvas|div|main|!doctype)\b/i.test(text)){
+    msgEl.classList.add('error');
+    msgEl.textContent='Seçilen dosya geçerli bir HTML oyun dosyası değil veya 2 MB sınırını aşıyor.';
+    return;
+  }
+  lastHtml=text;
+  fileTitle.textContent=f.name;
+  wrap.hidden=false;
+  loadHtml(lastHtml);
+};
 </script></body></html>

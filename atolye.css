@@ -565,3 +565,48 @@ button:disabled{cursor:not-allowed;opacity:.6}
 @media(max-width:1000px){nav .logo{font-size:22px}nav .about{font-size:13px;padding:5px}}
 @media(max-width:850px){nav{display:grid;grid-template-columns:repeat(4,1fr);height:auto;padding:10px 0}nav .logo{grid-area:1/1/2/4;justify-self:start;font-size:clamp(18px,5vw,28px)}nav .about{grid-area:1/4;font-size:11px}nav #all{grid-area:2/1}nav #fav{grid-area:2/2}nav #signup{grid-area:2/3}nav #enter{grid-area:2/4}nav button,nav #enter{padding:10px 3px;font-size:clamp(11px,3vw,14px)}nav svg{display:none}}
 form label,#page label,.tools label{grid-area:auto;margin:0}form:not(.entry){grid-template-columns:minmax(0,1fr)}#registration{padding:24px}#registration small{font-size:13px}#registration form{gap:11px}
+
+/* Theme isolation for admin/teacher panel and dialogs */
+#panel{color:#171e41;background:#f5f7fc;z-index:20}
+#panel h2,#panel h3,#panel p,#panel b,#panel label,#panel input,#panel select,#panel textarea{color:#171e41}
+#panel aside,#panel aside b,#panel aside a{color:#fff}
+#panel aside small{color:#72e9dd}
+#panel .welcome,#panel .welcome p{color:#fff}
+#panel .welcome strong{color:#67f2de}
+#panel .desk{min-height:100%}
+#toast:not(:empty){font-weight:800;box-shadow:0 6px 18px #172f4214}
+#toast.error{background:#fff0f3;color:#9a1d39;border-color:#f5b8c6}
+#toast.ok{background:#e7fbf4;color:#0b6851;border-color:#9fe2cb}
+#formStatus{margin:4px 0 0;font-size:14px;font-weight:800;color:#4530ab;min-height:20px}
+#formStatus.error{color:#9a1d39}
+#formStatus.ok{color:#0b6851}
+.grid-empty{grid-column:1 / -1;text-align:center;padding:36px 20px;background:var(--card,#fff);color:var(--ink,#171e41);border:1px solid #e0e5f2;border-radius:var(--radius,20px)}
+.grid-empty p{margin:0 0 14px;font-size:17px}
+.grid-empty .primary{background:var(--main,#5535db);color:var(--on,#fff);margin:0 auto}
+
+/* Game stage control bar & loading screen */
+#stage{background:#0f172a;color:#171e41;overflow:hidden;box-shadow:0 24px 60px #060e2480}
+#stage .bar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#f8f9fe;color:#171e41;border-bottom:1px solid #dce2f0;z-index:3;min-height:54px}
+#stage .bar b{margin-right:auto;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#171e41}
+#stage .bar-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+#stage .bar button{background:#eef1fb;color:#27345a;border:1px solid #d5dcf0;padding:8px 12px;border-radius:10px;font-size:14px;font-weight:800;white-space:nowrap}
+#stage .bar button:hover{background:#dfe5fa;color:#125ac8;transform:none}
+#stage .bar #stageClose{background:#ffe8ed;color:#9b1c3c;border-color:#f6c2cf}
+#stage .bar #stageClose:hover{background:#ffd2dc}
+.stage-body{position:relative;flex:1;min-height:0;width:100%;display:flex;background:#0f172a}
+#frame{width:100%;height:100%;flex:1;border:0;background:#fff}
+.stage-loading{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:#0f172af2;color:#f1f5ff;text-align:center}
+.stage-loading p{margin:0;font-size:16px;font-weight:800;max-width:380px;line-height:1.45}
+.spinner{width:42px;height:42px;border:4px solid #ffffff30;border-top-color:#67f2de;border-radius:50%;animation:ob-spin .85s linear infinite}
+.stage-loading.error .spinner{display:none}
+@keyframes ob-spin{to{transform:rotate(360deg)}}
+@media(max-width:600px){#stage{width:98vw;max-width:98vw}#stage[open]{height:92dvh}#stage .bar{flex-wrap:wrap;padding:8px 10px}#stage .bar b{width:100%;font-size:14px}#stage .bar-actions{width:100%;justify-content:flex-end}#stage .bar button{padding:7px 10px;font-size:13px}}
+
+/* Review & empty panel polish */
+.review-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.review-head h2{margin:0}
+.publish-box{background:#f4fbf8;border:1px solid #bee8d8;border-radius:14px;padding:16px;display:grid;gap:14px}
+.publish-box strong{color:#0b6851;font-size:15px}
+.empty{display:grid;gap:12px;justify-items:start}
+.entry .chip{font-weight:800}
+
