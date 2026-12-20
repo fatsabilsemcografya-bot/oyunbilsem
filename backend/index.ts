@@ -312,7 +312,7 @@ async function run(req: Request) {
         cover.length < 220000 &&
         typeof body === "string" &&
         new TextEncoder().encode(body).length <= 2097152 &&
-        /<(html|body|script|canvas|div|main|!doctype)\b/i.test(body),
+        /<(html|body|script|canvas|div|main|iframe|!doctype)\b/i.test(body),
       "HTML dosyasını, kapağı ve proje bilgilerini kontrol et.",
     );
     const record = {

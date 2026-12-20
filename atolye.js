@@ -62,6 +62,39 @@ function setToast(text = "", kind = "") {
 }
 const GAME_CSP =
   "default-src 'none';script-src 'unsafe-inline' blob:;style-src 'unsafe-inline';img-src data: blob:;media-src data: blob:;font-src data:;base-uri 'none';form-action 'none';object-src 'none'";
+const ALLOWED_EMBED_HOSTS = /(^|\.)itch\.(io|zone)$/i;
+function parseItchEmbedUrl(input) {
+  const s = String(input || "").trim();
+  if (!s) return null;
+  let candidate = null;
+  const iframeMatch = s.match(
+    /<iframe\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i,
+  );
+  if (iframeMatch) {
+    candidate = iframeMatch[1] || iframeMatch[2] || iframeMatch[3];
+  } else if (/^https?:\/\//i.test(s) && !/\s/.test(s)) {
+    candidate = s;
+  }
+  if (!candidate) return null;
+  candidate = candidate.replaceAll("&amp;", "&").trim();
+  try {
+    const u = new URL(candidate);
+    if (u.protocol !== "https:") return null;
+    if (!ALLOWED_EMBED_HOSTS.test(u.hostname)) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+function isPureEmbedHtml(body) {
+  const s = String(body || "");
+  if (/<script\b|<canvas\b/i.test(s)) return null;
+  return parseItchEmbedUrl(s);
+}
+function makeItchEmbedDoc(url) {
+  const safe = esc(url);
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;background:#000}</style></head><body><iframe src="${safe}" allowfullscreen allow="fullscreen; autoplay; gamepad"></iframe></body></html>`;
+}
 function wrapGameHtml(body) {
   const meta =
     '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' +
@@ -111,12 +144,24 @@ async function catalog() {
   }
 }
 async function openGame(g, preview) {
-  const srcHtml = (html) => {
+  const loadContent = (html) => {
+    const embedUrl = isPureEmbedHtml(html);
     frame.onload = () => {
       stageLoading.hidden = true;
       frame.focus();
     };
-    frame.srcdoc = wrapGameHtml(html);
+    if (embedUrl) {
+      frame.setAttribute(
+        "sandbox",
+        "allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms",
+      );
+      frame.removeAttribute("srcdoc");
+      frame.src = embedUrl;
+    } else {
+      frame.setAttribute("sandbox", "allow-scripts");
+      frame.removeAttribute("src");
+      frame.srcdoc = wrapGameHtml(html);
+    }
   };
   gameTitle.textContent = g.title + " · " + (g.team || "Atölye oyunu");
   stageLoading.classList.remove("error");
@@ -126,6 +171,7 @@ async function openGame(g, preview) {
   stageLoading.hidden = false;
   frame.onload = null;
   frame.removeAttribute("srcdoc");
+  frame.setAttribute("sandbox", "allow-scripts");
   if (!stage.open) stage.showModal();
   try {
     const { body } = await api(preview ? "preview" : "play", { id: g.id });
@@ -138,9 +184,10 @@ async function openGame(g, preview) {
       stageMessage.textContent = "Oyun yeniden başlatılıyor…";
       stageLoading.hidden = false;
       frame.removeAttribute("srcdoc");
-      requestAnimationFrame(() => srcHtml(body));
+      frame.src = "about:blank";
+      requestAnimationFrame(() => loadContent(body));
     };
-    srcHtml(body);
+    loadContent(body);
   } catch (e) {
     if (!stage.open) return;
     stageLoading.classList.add("error");
@@ -282,7 +329,7 @@ function show(name, g = null) {
       rows(list) +
       "</div>";
   if (name === "upload")
-    html += `<form data-act="submit"><h3>${g ? "Düzeltilmiş sürümü gönder" : "Yeni oyun"}</h3><p>Yalnızca kimlik bilgileri ayıklanmış dosyaları gönder. Başlık, dosya içeriği, yorumlar ve kapağı tek tek kontrol et.</p>${field("Oyun adı", "title", g?.title || "")}${select("Kategori", "category", Object.fromEntries(cats.map((v, i) => [i, v]).slice(1)), g?.category || 8)}<label>Kapak · JPG, PNG veya WebP (en fazla 5 MB)<input name="cover" type="file" accept="image/png,image/jpeg,image/webp" ${g ? "" : "required"}></label><label>Oyun · tek HTML dosyası (en fazla 2 MB)<input name="body" type="file" accept=".html,.htm" required></label><p>Resim, ses, CSS ve JavaScript dosyaya gömülü olmalı. Oyun internet bağlantısı veya hesap gerektirmemeli.</p><label class="tick"><input type="checkbox" name="anonymous" required> Dosyada, kapakta veya başlıkta öğrenci bilgisi ve kişiyi tanımlayacak içerik bulunmadığını kontrol ettim.</label><label class="tick"><input type="checkbox" name="rights" required> Eser, temsil ve gerekli izinler kontrol edildi.</label><a href="izinler.html" target="_blank" rel="noopener">Yayın öncesi kontrol listesi</a>${submit("İncelemeye gönder")}<div id="formStatus" role="status" aria-live="polite"></div></form>`;
+    html += `<form data-act="submit"><h3>${g ? "Düzeltilmiş sürümü gönder" : "Yeni oyun"}</h3><p>Yalnızca kimlik bilgileri ayıklanmış dosyaları gönder. Başlık, dosya içeriği, yorumlar ve kapağı tek tek kontrol et.</p>${field("Oyun adı", "title", g?.title || "")}${select("Kategori", "category", Object.fromEntries(cats.map((v, i) => [i, v]).slice(1)), g?.category || 8)}<label>Kapak · JPG, PNG veya WebP (en fazla 5 MB)<input name="cover" type="file" accept="image/png,image/jpeg,image/webp" ${g ? "" : "required"}></label><label>Oyun · tek HTML dosyası (en fazla 2 MB)<input name="body" type="file" accept=".html,.htm"></label><label>veya itch.io iframe kodu / bağlantısı<textarea name="embed" maxlength="2000" placeholder='Örn. <iframe src="https://itch.io/embed-upload/..." ...></iframe> veya https://itch.io/embed-upload/...'></textarea></label><p>Tek HTML dosyasında resim, ses, CSS ve JavaScript gömülü olmalıdır. Alternatif olarak itch.io üzerinde yayımlanmış oyunun <code>https://itch.io/embed-upload/...</code> veya <code>itch.zone</code> iframe kodunu yapıştırabilir ya da bu kodu içeren bir HTML dosyası yükleyebilirsin.</p><label class="tick"><input type="checkbox" name="anonymous" required> Dosyada, kapakta veya başlıkta öğrenci bilgisi ve kişiyi tanımlayacak içerik bulunmadığını kontrol ettim.</label><label class="tick"><input type="checkbox" name="rights" required> Eser, temsil ve gerekli izinler kontrol edildi.</label><a href="izinler.html" target="_blank" rel="noopener">Yayın öncesi kontrol listesi</a>${submit("İncelemeye gönder")}<div id="formStatus" role="status" aria-live="polite"></div></form>`;
   if (name === "edit")
     html += `<form data-act="settings">${field("Ana başlık", "headline", s.headline, 32)}${field("Vurgulu satır", "accent", s.accent, 32)}${field("Açıklama", "intro", s.intro, 150)}<label>Duyuru (isteğe bağlı)<input name="notice" maxlength="180" value="${esc(s.notice)}"></label>${select("Kapak görseli", "banner", { evren: "Seçilen temanın görseli", sergi: "Oyun tasarlayan öğrenciler" }, s.banner)}${select("Yayımlanmış oyun yoksa", "demos", { yes: "Örnek oyunları göster", no: "Sergi mesajı göster" }, s.demos ? "yes" : "no")}${submit("Değişiklikleri yayımla")}</form>`;
   if (name === "users")
@@ -435,17 +482,55 @@ page.onsubmit = async (e) => {
     if (a === "submit") {
       b.anonymous = b.anonymous === "on";
       b.rights = b.rights === "on";
-      if (!b.body || !b.body.size) throw Error("Bir HTML oyun dosyası seç.");
-      if (b.body.size > 2097152) throw Error("Oyun 2 MB sınırını aşıyor.");
+      const embedRaw = String(b.embed || "").trim();
+      delete b.embed;
+      const hasFile = b.body && b.body.size > 0;
+      if (!hasFile && !embedRaw)
+        throw Error(
+          "Bir HTML oyun dosyası seç veya itch.io iframe kodu / bağlantısı yapıştır.",
+        );
+      let finalBody = "";
+      if (embedRaw) {
+        const embedUrl = parseItchEmbedUrl(embedRaw);
+        if (!embedUrl)
+          throw Error(
+            "Geçerli bir itch.io veya itch.zone HTTPS iframe kodu / bağlantısı gir (örn. https://itch.io/embed-upload/...).",
+          );
+        finalBody = makeItchEmbedDoc(embedUrl);
+      } else {
+        if (b.body.size > 2097152) throw Error("Oyun 2 MB sınırını aşıyor.");
+        const fileText = await b.body.text();
+        if (new TextEncoder().encode(fileText).length > 2097152)
+          throw Error("Oyun dosyası 2 MB sınırını aşıyor.");
+        const embedUrl = isPureEmbedHtml(fileText);
+        if (embedUrl) {
+          finalBody = makeItchEmbedDoc(embedUrl);
+        } else if (
+          /<(html|body|script|canvas|div|main|!doctype)\b/i.test(fileText)
+        ) {
+          if (
+            /<iframe\b/i.test(fileText) &&
+            !/<(script|canvas)\b/i.test(fileText)
+          )
+            throw Error(
+              "Güvenlik nedeniyle yalnızca itch.io veya itch.zone HTTPS iframe gömme kodları kabul edilir.",
+            );
+          finalBody = fileText;
+        } else if (/<iframe\b/i.test(fileText)) {
+          throw Error(
+            "Güvenlik nedeniyle yalnızca itch.io veya itch.zone HTTPS iframe gömme kodları kabul edilir.",
+          );
+        } else {
+          throw Error(
+            "Seçilen dosya geçerli bir HTML oyun dosyası veya itch.io iframe kodu gibi görünmüyor.",
+          );
+        }
+      }
       b.id = editing?.id;
       b.category = +b.category;
       b.cover = await thumbnail(b.cover);
       if (!b.cover) throw Error("Kapak görseli seç.");
-      b.body = await b.body.text();
-      if (new TextEncoder().encode(b.body).length > 2097152)
-        throw Error("Oyun dosyası 2 MB sınırını aşıyor.");
-      if (!/<(html|body|script|canvas|div|main|!doctype)\b/i.test(b.body))
-        throw Error("Seçilen dosya geçerli bir HTML oyun dosyası gibi görünmüyor.");
+      b.body = finalBody;
     }
     if (a === "review")
       Object.assign(b, {

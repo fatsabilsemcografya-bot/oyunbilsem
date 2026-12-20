@@ -39,7 +39,7 @@ if(projeler.length)intro.textContent='Öğrencilerin kendi tasarlayıp kodladı�
 expand.hidden=!document.fullscreenEnabled
 expand.onclick=()=>{if(document.fullscreenElement===stage)document.exitFullscreen?.();else stage.requestFullscreen?.()}
 document.addEventListener('fullscreenchange',()=>{expand.textContent=document.fullscreenElement===stage?'Küçült':'Tam ekran'})
-stage.onclose=()=>{frame.onload=null;frame.removeAttribute("srcdoc");frame.src='about:blank';stageLoading.hidden=true;stageLoading.classList.remove('error');stageRetry.hidden=true;restartGame.hidden=true;if(document.fullscreenElement===stage)document.exitFullscreen?.()}
+stage.onclose=()=>{frame.onload=null;frame.setAttribute("sandbox","allow-scripts");frame.removeAttribute("srcdoc");frame.src='about:blank';stageLoading.hidden=true;stageLoading.classList.remove('error');stageRetry.hidden=true;restartGame.hidden=true;if(document.fullscreenElement===stage)document.exitFullscreen?.()}
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 let category=0,favorites=false,likes=[];try{likes=JSON.parse(localStorage.likes||'[]')}catch{}
 function reset(f=false){favorites=f;category=0;search.value='';render()}
@@ -121,4 +121,4 @@ choices.forEach(t=>button(t,b=>{if(t!==answer){perfect=false;b.style.background=
 <form id="signin"><label>E-posta<input name="email" required type="email" autocomplete="username"></label><label>Parola<input name="password" type="password" required autocomplete="current-password"></label><button class="login">Giriş yap</button></form>
 <div id="authError" role="alert"></div><p><a href="dene.html">Öğrenci atölyesi</a> · <a href="kvkk.html">KVKK</a> · <a href="kullanim.html">Kullanım koşulları</a></p></dialog>
 <div id="panel" hidden><aside><div class="seal">Oynaya<span>BİLSEM</span></div><div id="identity"></div><div id="menu"></div><button id="back">← Sergiye dön</button><a href="kvkk.html" target="_blank" rel="noopener" style="color:white;display:inline-block;margin:12px">KVKK ve haklar</a><button id="logout">Oturumu kapat</button></aside><div class="desk"><div id="toast" role="status"></div><div id="page"></div></div></div>
-<script src="ayar.js"></script><script src="tema/site.js?v=2"></script><script src="atolye.js?v=fix1"></script></html>
+<script src="ayar.js"></script><script src="tema/site.js?v=2"></script><script src="atolye.js?v=fix2"></script></html>

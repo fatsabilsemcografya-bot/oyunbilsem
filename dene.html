@@ -18,7 +18,28 @@ iframe#localFrame{width:100%;height:70vh;border:0;display:block;background:#fff}
 <script>
 const frame=document.getElementById('localFrame'),wrap=document.getElementById('stageWrap'),closeGame=document.getElementById('stop'),restartBtn=document.getElementById('restart'),expandBtn=document.getElementById('expand'),fileTitle=document.getElementById('fileTitle'),msgEl=document.getElementById('message');
 const GAME_CSP="default-src 'none';script-src 'unsafe-inline' blob:;style-src 'unsafe-inline';img-src data: blob:;media-src data: blob:;font-src data:;base-uri 'none';form-action 'none'";
+const ALLOWED_EMBED_HOSTS=/(^|\.)itch\.(io|zone)$/i;
 let lastHtml='';
+function parseItchEmbedUrl(input){
+  const s=String(input||'').trim();
+  if(!s)return null;
+  let candidate=null;
+  const m=s.match(/<iframe\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i);
+  if(m)candidate=m[1]||m[2]||m[3];
+  else if(/^https?:\/\//i.test(s)&&!/\s/.test(s))candidate=s;
+  if(!candidate)return null;
+  candidate=candidate.replaceAll('&amp;','&').trim();
+  try{
+    const u=new URL(candidate);
+    if(u.protocol!=='https:'||!ALLOWED_EMBED_HOSTS.test(u.hostname))return null;
+    return u.href;
+  }catch{return null}
+}
+function isPureEmbedHtml(body){
+  const s=String(body||'');
+  if(/<script\b|<canvas\b/i.test(s))return null;
+  return parseItchEmbedUrl(s);
+}
 function wrapGameHtml(body){
   const meta='<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+GAME_CSP+'">';
   const s=String(body||'');
@@ -27,16 +48,25 @@ function wrapGameHtml(body){
   return '<!doctype html>'+meta+s;
 }
 function loadHtml(html){
+  const embedUrl=isPureEmbedHtml(html);
   msgEl.classList.remove('error');
   msgEl.textContent='Oyun yükleniyor…';
   frame.onload=()=>{msgEl.textContent='';frame.focus()};
-  frame.srcdoc=wrapGameHtml(html);
+  if(embedUrl){
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms');
+    frame.removeAttribute('srcdoc');
+    frame.src=embedUrl;
+  }else{
+    frame.setAttribute('sandbox','allow-scripts');
+    frame.removeAttribute('src');
+    frame.srcdoc=wrapGameHtml(html);
+  }
 }
 expandBtn.hidden=!document.fullscreenEnabled;
 expandBtn.onclick=()=>{if(document.fullscreenElement===wrap)document.exitFullscreen?.();else wrap.requestFullscreen?.()};
 document.addEventListener('fullscreenchange',()=>{expandBtn.textContent=document.fullscreenElement===wrap?'Küçült':'Tam ekran'});
-closeGame.onclick=()=>{frame.onload=null;frame.removeAttribute('srcdoc');wrap.hidden=true;msgEl.textContent='';if(document.fullscreenElement===wrap)document.exitFullscreen?.()};
-restartBtn.onclick=()=>{if(!lastHtml)return;frame.removeAttribute('srcdoc');requestAnimationFrame(()=>loadHtml(lastHtml))};
+closeGame.onclick=()=>{frame.onload=null;frame.setAttribute('sandbox','allow-scripts');frame.removeAttribute('srcdoc');frame.src='about:blank';wrap.hidden=true;msgEl.textContent='';if(document.fullscreenElement===wrap)document.exitFullscreen?.()};
+restartBtn.onclick=()=>{if(!lastHtml)return;frame.removeAttribute('srcdoc');frame.src='about:blank';requestAnimationFrame(()=>loadHtml(lastHtml))};
 run.onclick=async()=>{
   const f=file.files[0];
   if(!f||f.size>2097152||!f.name.match(/\.html?$/i)){
@@ -45,9 +75,10 @@ run.onclick=async()=>{
     return;
   }
   const text=await f.text();
-  if(new TextEncoder().encode(text).length>2097152||!/<(html|body|script|canvas|div|main|!doctype)\b/i.test(text)){
+  const embedUrl=isPureEmbedHtml(text);
+  if(new TextEncoder().encode(text).length>2097152||(!embedUrl&&!/<(html|body|script|canvas|div|main|!doctype)\b/i.test(text))){
     msgEl.classList.add('error');
-    msgEl.textContent='Seçilen dosya geçerli bir HTML oyun dosyası değil veya 2 MB sınırını aşıyor.';
+    msgEl.textContent='Seçilen dosya geçerli bir HTML oyun dosyası veya itch.io iframe kodu değil (en fazla 2 MB).';
     return;
   }
   lastHtml=text;
