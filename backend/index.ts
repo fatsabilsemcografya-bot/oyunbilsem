@@ -148,9 +148,90 @@ async function activate(b: any) {
   return ok(result);
 }
 
+const requests = () => db.from("ob_requests");
+async function notifyAdmin(id: string) {
+  const candidate = ok(
+    await requests()
+      .select("attempts")
+      .eq("id", id)
+      .eq("notified", false)
+      .lte("retry_at", now())
+      .maybeSingle(),
+  );
+  if (!candidate) return;
+  const count = candidate.attempts;
+  const claimed = ok(
+    await requests()
+      .update({
+        attempts: count + 1,
+        retry_at: new Date(Date.now() + 60000).toISOString(),
+      })
+      .eq("id", id)
+      .eq("attempts", count)
+      .eq("notified", false)
+      .select("id")
+      .maybeSingle(),
+  );
+  if (!claimed) return;
+  try {
+    const key = Deno.env.get("RESEND_API_KEY");
+    if (!key) return;
+    const url = "https://oynayabilsem.com/#basvurular";
+    const result = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + key,
+        "Content-Type": "application/json",
+        "Idempotency-Key": "teacher-request-" + id,
+      },
+      body: JSON.stringify({
+        from: sender,
+        to: ["fatsabilsemcografya@gmail.com"],
+        subject: "OynayaBİLSEM · Yeni öğretmen başvurusu onay bekliyor",
+        text:
+          "Yeni bir öğretmen başvurusu alındı. Yönetici hesabınızla giriş yapıp başvuruyu inceleyin. Başvuru sahibine yalnızca onayınızın ardından bir doğrulama daveti gönderilecek. " +
+          url,
+        html: `<!doctype html><html lang="tr"><body style="background:#eef8fa;font-family:Arial,sans-serif;color:#102e40"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 8px"><table role="presentation" width="100%" style="background:white;max-width:560px;border-radius:18px" cellspacing="0" cellpadding="0"><tr><td style="padding:26px 7%;border-bottom:4px solid #ffc642;font-size:24px;font-weight:bold">Oynaya<span style="color:#007b76">BİLSEM</span></td></tr><tr><td style="padding:26px 7%;line-height:1.55"><b style="color:#007770;font-size:12px;letter-spacing:2px">YÖNETİCİ BİLDİRİMİ</b><h1 style="font-size:24px">Yeni bir öğretmen başvurusu var</h1><p>Başvuru sahibinin bilgilerini yönetici panelinde inceleyebilirsiniz. Onay verdiğinizde öğretmene 24 saat geçerli bir doğrulama bağlantısı gönderilir.</p><p style="margin:28px 0"><a href="${url}" style="padding:14px 20px;background:#00736f;color:white;font-weight:bold;border-radius:10px;text-decoration:none">Başvuruları incele →</a></p><small>Bu bağlantıyı açmak başvuruyu onaylamaz. İşlem için yönetici girişi gereklidir.</small></td></tr></table></td></tr></table></body></html>`,
+      }),
+      signal: AbortSignal.timeout(9000),
+    });
+    if (result.ok && (await result.json()).id)
+      await requests().update({ notified: true }).eq("id", id);
+  } catch {
+    console.warn("Başvuru bildirimi iletilemedi.");
+  }
+}
+async function register(b: any) {
+  const email = String(b.email ?? "")
+    .trim()
+    .toLowerCase();
+  const label = String(b.label ?? "").trim();
+  check(
+    valid(email, 200) &&
+      /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email) &&
+      valid(label, 48) &&
+      typeof b.label === "string" &&
+      b.adult === true &&
+      !b.website,
+    "Yetişkin öğretmen bilgilerini kontrol et.",
+  );
+  const { data: id, error } = await db.rpc("ob_request_teacher", {
+    p_email: email,
+    p_label: label,
+  });
+  check(!error, "Başvuru alınamadı. Lütfen daha sonra tekrar dene.");
+  if (id) {
+    const task = notifyAdmin(id).catch(() => {});
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(task);
+    else await task;
+  }
+  return true;
+}
+
 async function run(req: Request) {
   const b = await req.json(),
     a = b.action;
+  if (a === "register") return register(b);
   if (a === "activate") return activate(b);
   const cols = "id,title,category,team,cover,modified";
   if (a === "catalog")
@@ -189,7 +270,14 @@ async function run(req: Request) {
       .order("modified", { ascending: false });
     return {
       me,
-      games: ok(await (staff ? q : q.eq("owner", me.id))),
+      games: ok(await (admin ? q : q.eq("owner", me.id))),
+      requests: admin
+        ? ok(
+            await requests()
+              .select("id,email,label,created_at,notified")
+              .order("created_at"),
+          )
+        : [],
       users: admin ? ok(await members().select().order("label")) : [],
       invites: admin
         ? ok(
@@ -204,7 +292,7 @@ async function run(req: Request) {
   }
   if (a === "preview") {
     let q = games().select("body").eq("id", b.id);
-    return ok(await (staff ? q : q.eq("owner", me.id)).single());
+    return ok(await (admin ? q : q.eq("owner", me.id)).single());
   }
   if (a === "submit") {
     check(
@@ -267,7 +355,7 @@ async function run(req: Request) {
     );
   }
   if (a === "review") {
-    check(staff && ["revision", "published"].includes(b.state));
+    check(admin && ["revision", "published"].includes(b.state));
     check(
       b.state === "published" || valid(b.feedback, 600),
       "Bir düzeltme notu yaz.",
@@ -301,7 +389,7 @@ async function run(req: Request) {
       .eq("modified", b.modified)
       .eq("state", b.state === "published" ? "pending" : b.previous);
     check(["pending", "published"].includes(b.previous));
-    if (!admin) q = q.neq("owner", me.id);
+
     return ok(await q.select("id").single());
   }
   check(admin);
@@ -315,7 +403,30 @@ async function run(req: Request) {
         .single(),
     );
   }
-  if (a === "account") return invite(b, me.id);
+  if (a === "approve" || a === "reject") {
+    const pending = ok(
+      await requests().delete().eq("id", b.id).select().maybeSingle(),
+    );
+    check(pending, "Başvuru daha önce işlenmiş.");
+    if (a === "reject") return true;
+    try {
+      return await invite(
+        { ...pending, role: "teacher", informed: b.informed },
+        me.id,
+      );
+    } catch (error) {
+      await requests().upsert(pending, {
+        onConflict: "email",
+        ignoreDuplicates: true,
+      });
+      throw error;
+    }
+  }
+  if (a === "account") {
+    const sent = await invite(b, me.id);
+    await requests().delete().eq("email", b.email.trim().toLowerCase());
+    return sent;
+  }
   if (a === "cancel") return ok(await invites().delete().eq("email", b.email));
   if (a === "access") {
     check(

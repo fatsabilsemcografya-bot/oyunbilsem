@@ -1,5 +1,5 @@
 const roles = {
-  teacher: "Öğretmen",
+  teacher: "Öğretmen · Yükleyici",
   admin: "Site yöneticisi",
 };
 const states = {
@@ -96,6 +96,7 @@ function signout() {
   sessionStorage.removeItem("ob-token");
   data = null;
   enter.textContent = "Giriş yap";
+  signup.hidden = false;
   page.replaceChildren();
   identity.replaceChildren();
   menu.replaceChildren();
@@ -116,6 +117,7 @@ back.onclick = () => {
 async function loadPanel(section) {
   data = await api("dashboard");
   enter.textContent = "Panelim";
+  signup.hidden = true;
   panel.hidden = false;
   document.body.classList.add("managing");
   identity.innerHTML =
@@ -124,7 +126,7 @@ async function loadPanel(section) {
     "</b><small>" +
     roles[data.me.role] +
     "</small>";
-  show(section);
+  show(section === "users" && data.me.role !== "admin" ? "home" : section);
 }
 function access(section) {
   requested = section;
@@ -178,8 +180,7 @@ function rows(list) {
       .map((g) => {
         let i = data.games.indexOf(g),
           mine = g.owner === data.me.id;
-        let review =
-          data.me.role === "admin" || (data.me.role === "teacher" && !mine);
+        let review = data.me.role === "admin";
         return `<div class="entry"><img alt="" src="${esc(g.cover)}"><div class="grow"><b>${esc(g.title)}</b><small>${esc(g.team)} · ${cats[g.category]} · ${new Date(g.modified).toLocaleDateString("tr-TR")}</small>${g.valid_until ? "<small>İzin sonu " + esc(g.valid_until) + " · " + esc(g.permit_code) + "</small>" : ""}${g.feedback ? "<p>" + esc(g.feedback) + "</p>" : ""}</div><span class="chip ${g.state}">${states[g.state]}</span>${action("preview", "Oyna", i)}${mine && g.state === "revision" ? action("replace", "Düzenle", i) : ""}${review && g.state !== "revision" ? action("review", "İncele", i) : ""}</div>`;
       })
       .join("") || '<div class="empty">Burada henüz oyun yok.</div>'
@@ -190,6 +191,9 @@ function show(name, g = null) {
   editing = g;
   toast.textContent = "";
   const { me, games: list, site: s } = data;
+  names.users =
+    "Kullanıcılar" +
+    (data.requests?.length ? " (" + data.requests.length + ")" : "");
   menu.innerHTML = [
     "home",
     "projects",
@@ -203,7 +207,7 @@ function show(name, g = null) {
   let html = "<h2>" + names[name] + "</h2>";
   if (name === "home")
     html +=
-      `<div class="welcome"><strong>Merhaba, ${esc(me.label)}!</strong><p>${me.role === "student" ? "Yeni bir fikirle başla. Oyunlarını ve öğretmen notlarını burada takip et." : "İnceleme bekleyen oyunları dene ve öğrencilere geri bildirim ver."}</p>${action("upload", "＋ Oyun yükle")}</div><div class="stats">${Object.keys(
+      `<div class="welcome"><strong>Merhaba, ${esc(me.label)}!</strong><p>${me.role === "teacher" ? "Oyununu yükle ve yöneticinin inceleme notlarını buradan takip et." : "İnceleme bekleyen oyunları dene ve öğrencilere geri bildirim ver."}</p>${action("upload", "＋ Oyun yükle")}</div><div class="stats">${Object.keys(
         states,
       )
         .map(
@@ -225,6 +229,13 @@ function show(name, g = null) {
     html += `<form data-act="settings">${field("Ana başlık", "headline", s.headline, 32)}${field("Vurgulu satır", "accent", s.accent, 32)}${field("Açıklama", "intro", s.intro, 150)}<label>Duyuru (isteğe bağlı)<input name="notice" maxlength="180" value="${esc(s.notice)}"></label>${select("Kapak görseli", "banner", { evren: "Bilim ve sanat evreni", sergi: "Oyun tasarlayan öğrenciler" }, s.banner)}${select("Yayımlanmış oyun yoksa", "demos", { yes: "Örnek oyunları göster", no: "Sergi mesajı göster" }, s.demos ? "yes" : "no")}${submit("Değişiklikleri yayımla")}</form>`;
   if (name === "users")
     html +=
+      `<h3>Onay bekleyen öğretmenler (${data.requests?.length || 0})</h3>` +
+      ((data.requests || [])
+        .map(
+          (r) =>
+            `<form class="entry" data-act="decision"><input type="hidden" name="id" value="${r.id}"><div class="grow"><b>${esc(r.label)}</b><small>${esc(r.email)} · ${new Date(r.created_at).toLocaleDateString("tr-TR")}</small><small>${r.notified ? "Yönetici bildirimi gönderildi" : "Yönetici bildirimi henüz iletilmedi"}</small></div><button value="reject">Reddet</button><button class="login" value="approve">Onayla ve e-posta gönder</button></form>`,
+        )
+        .join("") || "<p>Bekleyen başvuru yok.</p>") +
       `<details><summary>＋ Yetişkin davet et</summary><form data-act="account"><p>Öğrenci e-postası veya bilgisi girmeyin. Öğrenciler oyunlarını hesap açmadan cihazlarında deneyebilir.</p>${data.mailConfigured ? "" : "<p>Resend anahtarı henüz tanımlanmadı. Gönderim kapalı.</p>"}${field("Görünen ad", "label", "", 48)}${field("Yetişkin e-postası", "email", "", 200, "email")}${select("Rol", "role", roles, "teacher")}<label class="tick"><input name="informed" type="checkbox" required> Alıcının yetişkin olduğunu, ön bilgilendirmeyi ve yurt dışı aktarımı dahil işleme şartlarını kontrol ettim.</label><a href="posta-onizleme.html" target="_blank" rel="noopener">Davet e-postasını önizle</a><button class="login" ${data.mailConfigured ? "" : "disabled"}>Doğrulama daveti gönder</button></form></details>` +
       (data.invites || [])
         .map(
@@ -297,6 +308,23 @@ page.onsubmit = async (e) => {
   btn.disabled = true;
   toast.textContent = "Kaydediliyor…";
   try {
+    if (a === "decision") {
+      const approve = btn.value === "approve";
+      if (
+        !confirm(
+          approve
+            ? "Öğretmen bilgilerini ve veri işleme koşullarını kontrol ettiniz mi? Onayınızla doğrulama bağlantısı gönderilecek."
+            : "Başvuru silinsin mi? E-posta gönderilmeyecek.",
+        )
+      )
+        return;
+      await api(btn.value, { id: b.id, informed: approve });
+      await loadPanel("users");
+      toast.textContent = approve
+        ? "Başvuru onaylandı ve doğrulama iletisi gönderildi."
+        : "Başvuru reddedildi.";
+      return;
+    }
     if (a === "account") b.informed = b.informed === "on";
     if (a === "review") b.cleared = b.cleared === "on";
     if (a === "submit") {
@@ -347,3 +375,29 @@ page.onsubmit = async (e) => {
 };
 if (token()) enter.textContent = "Panelim";
 catalog();
+
+signup.onclick = () => {
+  teacherForm.hidden = false;
+  registrationStatus.textContent = "";
+  registration.showModal();
+};
+teacherForm.onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = teacherForm.querySelector("button");
+  btn.disabled = true;
+  try {
+    const f = Object.fromEntries(new FormData(teacherForm));
+    await api("register", { ...f, adult: f.adult === "on" });
+    teacherForm.reset();
+    teacherForm.hidden = true;
+    registrationStatus.textContent =
+      "Yeni başvurular yönetici incelemesine alınır. Onaydan sonra e-postanı kontrol et. Zaten hesabın varsa giriş yapabilirsin.";
+  } catch (err) {
+    registrationStatus.textContent = msg(err);
+  } finally {
+    btn.disabled = false;
+  }
+};
+if (location.hash === "#basvurular") access("users");
+if (location.hash === "#kayit") signup.click();
+if (location.hash === "#giris") enter.click();

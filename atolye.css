@@ -555,3 +555,13 @@ form label.tick{display:flex;align-items:start;gap:9px;line-height:1.5}
 .tick input{width:19px;height:19px;flex:none;margin:2px 0}
 button:disabled{cursor:not-allowed;opacity:.6}
 @media(max-width:800px){nav .logo{grid-area:1/1/2/3;justify-self:start;font-size:5vw}nav .about{grid-area:1/3;font-size:12px;text-align:center;padding:6px}.bottom{grid-template-columns:1fr 1fr;gap:14px}.bottom div:first-child{grid-column:span 2}.bottom p{max-width:none}}
+
+#signup{color:#006b68;background:#def8ee;white-space:nowrap}
+#registration{padding:30px;text-align:left;max-width:460px;width:94%}
+#registration p{font-size:15px;line-height:1.5;margin:12px 0 16px}
+#registration small{color:#424965;line-height:1.5}
+#registration a{font-size:14px}
+#teacherForm[hidden]{display:none}
+@media(max-width:1000px){nav .logo{font-size:22px}nav .about{font-size:13px;padding:5px}}
+@media(max-width:850px){nav{display:grid;grid-template-columns:repeat(4,1fr);height:auto;padding:10px 0}nav .logo{grid-area:1/1/2/4;justify-self:start;font-size:clamp(18px,5vw,28px)}nav .about{grid-area:1/4;font-size:11px}nav #all{grid-area:2/1}nav #fav{grid-area:2/2}nav #signup{grid-area:2/3}nav #enter{grid-area:2/4}nav button,nav #enter{padding:10px 3px;font-size:clamp(11px,3vw,14px)}nav svg{display:none}}
+form label,#page label,.tools label{grid-area:auto;margin:0}form:not(.entry){grid-template-columns:minmax(0,1fr)}#registration{padding:24px}#registration small{font-size:13px}#registration form{gap:11px}
