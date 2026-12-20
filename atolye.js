@@ -63,7 +63,17 @@ function setToast(text = "", kind = "") {
 const GAME_CSP =
   "default-src 'none';script-src 'unsafe-inline' blob:;style-src 'unsafe-inline';img-src data: blob:;media-src data: blob:;font-src data:;base-uri 'none';form-action 'none';object-src 'none'";
 const ALLOWED_EMBED_HOSTS = /(^|\.)itch\.(io|zone)$/i;
-function parseItchEmbedUrl(input) {
+function isItchWidgetUrl(url) {
+  try {
+    const u = new URL(url);
+    return (
+      /(^|\.)itch\.io$/i.test(u.hostname) && /^\/embed\/\d+/i.test(u.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+function parseItchEmbedUrl(input, allowWidget = false) {
   const s = String(input || "").trim();
   if (!s) return null;
   let candidate = null;
@@ -81,15 +91,16 @@ function parseItchEmbedUrl(input) {
     const u = new URL(candidate);
     if (u.protocol !== "https:") return null;
     if (!ALLOWED_EMBED_HOSTS.test(u.hostname)) return null;
+    if (!allowWidget && isItchWidgetUrl(u.href)) return null;
     return u.href;
   } catch {
     return null;
   }
 }
-function isPureEmbedHtml(body) {
+function isPureEmbedHtml(body, allowWidget = true) {
   const s = String(body || "");
   if (/<script\b|<canvas\b/i.test(s)) return null;
-  return parseItchEmbedUrl(s);
+  return parseItchEmbedUrl(s, allowWidget);
 }
 function makeItchEmbedDoc(url) {
   const safe = esc(url);
@@ -151,6 +162,15 @@ async function openGame(g, preview) {
       frame.focus();
     };
     if (embedUrl) {
+      if (isItchWidgetUrl(embedUrl)) {
+        stageLoading.classList.add("error");
+        stageMessage.textContent =
+          "Bu kayıt itch.io tanıtım kartı (/embed/...) kullanıyor. Doğrudan siteden oynanabilmesi için itch.io'daki /embed-upload/... bağlantısını (veya tek HTML oyun dosyasını) yükleyin.";
+        stageRetry.hidden = true;
+        stageLoading.hidden = false;
+        restartGame.hidden = true;
+        return;
+      }
       frame.setAttribute(
         "sandbox",
         "allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms",
@@ -491,10 +511,15 @@ page.onsubmit = async (e) => {
         );
       let finalBody = "";
       if (embedRaw) {
-        const embedUrl = parseItchEmbedUrl(embedRaw);
+        const rawUrl = parseItchEmbedUrl(embedRaw, true);
+        if (rawUrl && isItchWidgetUrl(rawUrl))
+          throw Error(
+            "Bu itch.io tanıtım kartı (/embed/...) kodu olduğu için oyun doğrudan açılmaz. itch.io panelinden oyun içi HTML5 embed kodu olan https://itch.io/embed-upload/... bağlantısını (veya tek HTML dosyasını) yapıştır.",
+          );
+        const embedUrl = parseItchEmbedUrl(embedRaw, false);
         if (!embedUrl)
           throw Error(
-            "Geçerli bir itch.io veya itch.zone HTTPS iframe kodu / bağlantısı gir (örn. https://itch.io/embed-upload/...).",
+            "Geçerli bir oynanabilir itch.io bağlantısı gir (örn. https://itch.io/embed-upload/... veya https://html-classic.itch.zone/...).",
           );
         finalBody = makeItchEmbedDoc(embedUrl);
       } else {
@@ -502,7 +527,12 @@ page.onsubmit = async (e) => {
         const fileText = await b.body.text();
         if (new TextEncoder().encode(fileText).length > 2097152)
           throw Error("Oyun dosyası 2 MB sınırını aşıyor.");
-        const embedUrl = isPureEmbedHtml(fileText);
+        const rawEmbed = isPureEmbedHtml(fileText, true);
+        if (rawEmbed && isItchWidgetUrl(rawEmbed))
+          throw Error(
+            "Bu HTML dosyası itch.io tanıtım kartı (/embed/...) içeriyor. Doğrudan oynatmak için https://itch.io/embed-upload/... bağlantısını kullan veya tek HTML oyun dosyasını yükle.",
+          );
+        const embedUrl = isPureEmbedHtml(fileText, false);
         if (embedUrl) {
           finalBody = makeItchEmbedDoc(embedUrl);
         } else if (
