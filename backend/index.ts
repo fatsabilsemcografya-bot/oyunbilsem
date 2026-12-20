@@ -23,23 +23,6 @@ const valid = (s: any, limit: number) =>
 const games = () => db.from("ob_games");
 const members = () => db.from("ob_members");
 const site = () => db.from("ob_site");
-const template = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OynayaBİLSEM · Davet</title></head>
-<body style="margin:0;background:#f1f4fc;color:#1b2849;font-family:Arial,sans-serif">
-<div style="display:none;max-height:0;overflow:hidden">E-posta adresinizi doğrulayın ve atölye parolanızı belirleyin. Davetiniz 24 saat geçerli.</div>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 10px">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background:#ffffff;border-radius:20px;overflow:hidden">
-<tr><td style="padding:24px 7%;background:#10143e;color:#ffffff;font-size:26px;font-weight:bold">Oynaya<span style="color:#62e8d2">BİLSEM</span><span style="font-size:15px">.com</span><div style="margin-top:10px;letter-spacing:2px;font-size:11px;color:#ccd5ff">BİLİM · SANAT · OYUN</div></td></tr>
-<tr><td><img width="580" style="width:100%;max-width:580px;height:auto;display:block" src="https://oynayabilsem.com/posta.jpg" alt="Açık bir kitaptan doğan bilim ve sanat dünyası"></td></tr>
-<tr><td style="padding:26px 7%;font-size:16px;line-height:1.6">
-<span style="font-size:12px;letter-spacing:1px;color:#563ad7;font-weight:bold">ATÖLYE DAVETİ</span>
-<h1 style="font-size:26px;line-height:1.2;margin:10px 0 16px">OynayaBİLSEM’e hoş geldiniz!</h1>
-Site yöneticisi sizi <b>{{ROLE}}</b> olarak davet etti. E-posta adresinizi doğrulamak ve kendi parolanızı belirlemek için aşağıdaki düğmeyi kullanın.
-<table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0"><tr><td bgcolor="#5534ce" style="border-radius:12px"><a href="{{LINK}}" style="display:inline-block;padding:15px 21px;color:#ffffff;text-decoration:none;font-weight:bold">Davetimi incele ve doğrula →</a></td></tr></table>
-<b>24 saat geçerli · Tek kullanımlık</b><p style="font-size:14px">Bağlantıyı kimseyle paylaşmayın. Bu daveti beklemiyorsanız bağlantıyı açmayın. Hesap kendiliğinden etkinleşmez. Parolanızı hiçbir zaman e-postayla istemeyiz.</p>
-<div style="padding:16px;background:#eff9f9;border-radius:12px;font-size:14px"><b>Verileriniz hakkında</b><br>Harun Mutlu, davet ve hesap güvenliği için adresinizi, rolünüzü ve davet kaydınızı işler. İletim için Resend, hesap işlemleri için Supabase kullanılır. Bu hizmetler yurt dışında veri işleyebilir. Doğrulama, öğrenci eserlerini yayımlama izni veya pazarlama onayı vermez.</div>
-</td></tr><tr><td style="border-top:1px solid #e1e5f0;padding:22px 7%;font-size:13px;color:#475573;line-height:1.8">
-<a href="https://oynayabilsem.com/kvkk.html">KVKK</a> · <a href="https://oynayabilsem.com/gizlilik.html">Gizlilik</a> · <a href="https://oynayabilsem.com/kullanim.html">Kullanıcı sözleşmesi</a> · <a href="https://oynayabilsem.com/iletisim.html">İletişim</a><br>OynayaBİLSEM · Harun Mutlu · Bağımsız eğitim çalışması<br>Bu ileti yalnızca hesap daveti içindir.</td></tr></table></td></tr></table></body></html>
-`;
 const version = "2026-12-v1";
 const digest = async (raw: string) =>
   Array.from(
@@ -51,7 +34,7 @@ const digest = async (raw: string) =>
 const invites = () => db.from("ob_invitations");
 const now = () => new Date().toISOString();
 const today = () => new Date(Date.now() + 10800000).toISOString().slice(0, 10);
-const from = () => Deno.env.get("RESEND_FROM") || "uyelik@oynayabilsem.com";
+const sender = "OynayaBİLSEM <uyelik@oynayabilsem.com>";
 async function invite(b: any, admin: string) {
   check(
     ["teacher", "admin"].includes(b.role) &&
@@ -62,10 +45,7 @@ async function invite(b: any, admin: string) {
     "Yetişkin alıcı adresini, rolü ve bilgilendirmeyi kontrol edin.",
   );
   const key = Deno.env.get("RESEND_API_KEY");
-  check(
-    key && /^[a-z0-9._+-]+@([a-z0-9-]+\.)*oynayabilsem\.com$/i.test(from()),
-    "Resend göndericisini ve API anahtarını yapılandırın.",
-  );
+  check(key, "Resend API anahtarını yapılandırın.");
   const email = b.email.toLowerCase().trim();
   check(
     !ok(await members().select("id").eq("email", email).maybeSingle()),
@@ -96,18 +76,12 @@ async function invite(b: any, admin: string) {
         "Idempotency-Key": "ob-" + hash,
       },
       body: JSON.stringify({
-        from: "OynayaBİLSEM <" + from() + ">",
+        from: sender,
         to: [email],
-        subject: "OynayaBİLSEM | Atölye davetinizi doğrulayın",
-        html: template
-          .replaceAll("{{LINK}}", link)
-          .replaceAll("{{ROLE}}", role),
-        text:
-          "OynayaBİLSEM atölyesine " +
-          role +
-          " olarak davet edildiniz. Adresinizi doğrulamak ve parolanızı belirlemek için 24 saat geçerli tek kullanımlık bağlantı: " +
-          link +
-          "\nBu daveti beklemiyorsanız bağlantıyı açmayın veya paylaşmayın. Bu ileti reklam değildir. Harun Mutlu davet için e-posta adresinizi Resend ve Supabase ile işler. Yurt dışı işleme ve haklarınız: https://oynayabilsem.com/kvkk.html · https://oynayabilsem.com/kullanim.html · https://oynayabilsem.com/iletisim.html",
+        template: {
+          id: "8478976c-c102-43de-b25a-639dc15a0469",
+          variables: { ROLE: role, INVITE_URL: link },
+        },
       }),
       signal: AbortSignal.timeout(12000),
     });

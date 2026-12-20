@@ -12,10 +12,10 @@ Yetişkin yetkili, oyun dosyasını ve kapağı yerelde inceler. Dosya içindeki
 
 1. Veri aktarımı şartlarını, sağlayıcı sözleşmelerini ve aydınlatmayı hukuk danışmanınızla değerlendirin. Davet sadece önceden bilgilendirilen yetişkinlere gönderilir.
 2. Resend Domains ekranında oynayabilsem.com için belirtilen DKIM ve SPF kayıtlarını doğrulayın. Google posta kayıtlarını koruyun. Açılma ve tıklama takibini kapalı tutun.
-3. Yalnızca gönderim yetkili anahtarı Supabase Edge Functions Secrets içinde RESEND_API_KEY olarak saklayın. İsteğe göre RESEND_FROM değerini doğrulanmış bir oynayabilsem.com adresi olarak tanımlayın. Varsayılan uyelik@oynayabilsem.com adresidir. Anahtarları GitHub’a koymayın.
+3. Yalnızca gönderim yetkili anahtarı Supabase Edge Functions Secrets içinde RESEND_API_KEY olarak saklayın. Gönderim adresi uyelik@oynayabilsem.com olarak sabittir. Anahtarları GitHub’a koymayın.
 4. Yönetici panelinde Kullanıcılar bölümünden yetişkin daveti oluşturun. Teslimi Resend üzerinden kontrol edin. Bekleyen davet iptal edilebilir. Bağlantı 24 saat içinde tek sefer kullanılır. Davet açılınca otomatik tüketilmez. Doğrulama ve parola gönderimi sonrasında hesap oluşur.
 5. Açık kayıt gerekmiyor. Supabase Auth ayarlarında dışarıdan kayıtları kapatın ve hesap açmayı yalnızca sunucu tarafında bırakın. Doğrudan Auth kullanıcısı olmak site üyeliği vermez.
 
 ## Bakım
 
-Temel şema ve permissions.sql üretimde uygulanmıştır. backend/index.ts atolye Edge Function kaynağıdır. Genel katalog, yayın oynatma ve davet kullanımı dışındaki işlemler için oturum ve etkin rol kontrol edilir. GitHub Pages sunucu kodunu kendiliğinden güncellemez. Davet içeriği değiştiğinde posta-onizleme.html ve sunucu şablonunu birlikte güncelleyin.
+Temel şema ve permissions.sql üretimde uygulanmıştır. backend/index.ts atolye Edge Function kaynağıdır. Genel katalog, yayın oynatma ve davet kullanımı dışındaki işlemler için oturum ve etkin rol kontrol edilir. GitHub Pages sunucu kodunu kendiliğinden güncellemez. Davetler Resend’de yayımlanan oynayabilsem-atolye-daveti şablonunu ROLE ve INVITE_URL değişkenleri ile kullanır. İçerik değiştiğinde posta-onizleme.html dosyasını da güncelleyin.
