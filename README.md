@@ -1,22 +1,21 @@
 # OynayaBİLSEM
 
-[Fatsa BİLSEM öğrenci oyunları sergisi](https://oynayabilsem.com) GitHub Pages üzerinden sunulur. Yönetim paneli ana sayfadaki **Giriş yap** düğmesinden açılır.
+Harun Mutlu’nun bağımsız eğitim çalışmasıdır. Kurum adına resmî hizmet sunmaz. Ana sayfa ve bilgi merkezi GitHub Pages üzerinden, atölye API’si Supabase üzerinden çalışır.
 
-## Yayın akışı
+## Öğrenci ve eser gizliliği
 
-- **Öğrenci** kendi oyunlarını gönderir, inceleme durumuna bakar ve düzeltme notuna göre yeni bir sürüm yükler.
-- **Öğretmen** çalışmaların önizlemesini açar, düzeltme ister, yayınlar veya yayından kaldırır. Kendi oyununu inceleyemez.
-- **Site yöneticisi** tüm oyunları inceler, hesap oluşturur, başkalarının rolünü ve erişimini değiştirir. Site düzeni ekranında başlık, açıklama, duyuru, görsel ve örnek oyun tercihini düzenler.
+Öğrenci hesabı, öğrenciye e-posta daveti ve doğrudan öğrenci yüklemesi kapalıdır. dene.html sunucuya dosya göndermeden yerel önizleme yapar. Yalnızca güvenilir, kişisel veriden arındırılmış oyunları çalıştırın. Ziyaretler teknik bağlantı verisi oluşturabilir.
 
-Kullanıcıya ait e-posta ve parola herkese açık dosyalara yazılmamalıdır. İlk yönetici için doğrulanmış e-posta rezervasyonu Supabase projesinde saklanır. Diğer hesapları yönetici Kullanıcılar ekranından oluşturur. İlk parolalar güvenli bir kanalla iletilmeli ve Hesabım bölümünden değiştirilmelidir. Ortak bilgisayarda oturumu kapatın.
+Yetişkin yetkili, oyun dosyasını ve kapağı yerelde inceler. Dosya içindeki isimler, üst veriler, lisans bilgileri, kişiyi tanımlayan kodlar, sesler, resimler, parolalar, dış bağlantılar ve kişisel veriler kontrol edilmelidir. Anonimleştirme mümkün değilse yüklemeyin. İzin süresinin son günü Türkiye saatine göre hesaplanır. Geçerlilik süresi dolan içerik sorguda görünmez, saatlik iş yayını düzeltmeye döndürür. Dosya otomatik olarak silinmez. Hesapların ve dosyaların saklama, imha ve yedek prosedürlerini ayrıca belirleyin.
 
-## Oyun hazırlama
+## Davet
 
-UTF-8 kodlu, çevrimdışı çalışan tek HTML dosyası (en fazla 2 MiB) ve bir JPG, PNG veya WebP kapak (en fazla 5 MiB) yükleyin. JS/CSS ve görselleri dosyaya gömün. Kapak 640 × 400 olarak hazırlanır. Oyunlar ayrı bir sandbox içinde çalışır. Haricî istekler, form gönderimi ve ana sayfaya erişim kısıtlanır. Gönderilen kodun ve görsellerin güvenliğini, yayın iznini ve kişisel bilgilerin bulunmadığını onaydan önce inceleyin. Gerçek ad yerine rumuz kullanın. Örnek oyunlar ilk yayınla birlikte gizlenir.
+1. Veri aktarımı şartlarını, sağlayıcı sözleşmelerini ve aydınlatmayı hukuk danışmanınızla değerlendirin. Davet sadece önceden bilgilendirilen yetişkinlere gönderilir.
+2. Resend Domains ekranında oynayabilsem.com için belirtilen DKIM ve SPF kayıtlarını doğrulayın. Google posta kayıtlarını koruyun. Açılma ve tıklama takibini kapalı tutun.
+3. Yalnızca gönderim yetkili anahtarı Supabase Edge Functions Secrets içinde RESEND_API_KEY olarak saklayın. İsteğe göre RESEND_FROM değerini doğrulanmış bir oynayabilsem.com adresi olarak tanımlayın. Varsayılan uyelik@oynayabilsem.com adresidir. Anahtarları GitHub’a koymayın.
+4. Yönetici panelinde Kullanıcılar bölümünden yetişkin daveti oluşturun. Teslimi Resend üzerinden kontrol edin. Bekleyen davet iptal edilebilir. Bağlantı 24 saat içinde tek sefer kullanılır. Davet açılınca otomatik tüketilmez. Doğrulama ve parola gönderimi sonrasında hesap oluşur.
+5. Açık kayıt gerekmiyor. Supabase Auth ayarlarında dışarıdan kayıtları kapatın ve hesap açmayı yalnızca sunucu tarafında bırakın. Doğrudan Auth kullanıcısı olmak site üyeliği vermez.
 
 ## Bakım
 
-- ayar.js yalnızca proje URL'sini ve tarayıcıda kullanılabilen yayın anahtarını tutar.
-- backend/schema.sql temel tabloları tanımlar. Üretimde uygulanmıştır. Verilere doğrudan istemci erişimi kapalıdır.
-- backend/index.ts Supabase atolye fonksiyonudur. catalog ve play herkese açıktır. Diğer istekleri fonksiyon içinde Supabase Auth ve üyelik kontrolleri korur. GitHub Pages sunucu fonksiyonunu otomatik güncellemez.
-- E-posta gönderimi yapılandırılmamıştır. Kullanıcılar bildirim ve geri bildirimlerini panelde görür.
+Temel şema ve permissions.sql üretimde uygulanmıştır. backend/index.ts atolye Edge Function kaynağıdır. Genel katalog, yayın oynatma ve davet kullanımı dışındaki işlemler için oturum ve etkin rol kontrol edilir. GitHub Pages sunucu kodunu kendiliğinden güncellemez. Davet içeriği değiştiğinde posta-onizleme.html ve sunucu şablonunu birlikte güncelleyin.

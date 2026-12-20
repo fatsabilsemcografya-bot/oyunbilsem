@@ -1,0 +1,10 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Oyunumu dene · OynayaBİLSEM</title><link rel="stylesheet" href="bilgi.css"></head><body><nav><a href="/" class="identity">Oynaya<span>BİLSEM</span></a><a href="/">← Sergiye dön</a></nav><main><header><small>ÖĞRENCİ ATÖLYESİ</small><h1>Oyunumu dene</h1></header><article style="margin:18px 0"><p>Dosyanı kendi cihazında dene.</p>Bu sayfa seçtiğin oyunu sunucuya yüklemez. Yalnızca kendi hazırladığın, kişisel bilgi içermeyen ve çevrimdışı çalışan tek bir HTML dosyası seç. Başkasından gelen dosyaları çalıştırma.<label>Oyun dosyası (en fazla 2 MB) <input id="file" style="max-width:100%" type="file" accept=".html,.htm"></label><button id="run">Oyunu dene</button> <button id="stop" hidden>Kapat</button><p id="message" role="status"></p>
+<iframe title="Yerel oyun" referrerpolicy="no-referrer" sandbox="allow-scripts" hidden style="width:100%;height:70vh;border:1px solid #ccd;border-radius:12px"></iframe>
+<p>Sergiye katılmak için öğretmeninle görüş. <a href="izinler.html">Yayın izinleri</a> · <a href="guvenlik.html">Güvenlik kuralları</a></p></article></main>
+<script>
+const frame=document.querySelector('iframe'),closeGame=document.getElementById('stop')
+closeGame.onclick=()=>{frame.removeAttribute('srcdoc');frame.hidden=closeGame.hidden=true}
+run.onclick=async()=>{const f=file.files[0];if(!f||f.size>2097152||!f.name.match(/\.html?$/i)){message.textContent='En fazla 2 MB boyutunda bir HTML dosyası seç.';return}
+message.textContent='';frame.srcdoc=`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' blob:;style-src 'unsafe-inline';img-src data: blob:;media-src data: blob:;font-src data:;base-uri 'none';form-action 'none'">`+await f.text()
+frame.hidden=closeGame.hidden=false;frame.focus()}
+</script></body></html>
