@@ -1,0 +1,56 @@
+header{border:0;box-shadow:0 1px 0 #8294a640,0 3px 15px #172f4208}
+.mast,.pages,.account,#themeBox>div{display:flex;align-items:center;gap:6px}
+.mast{width:min(1160px,92%);margin:auto;min-height:82px;gap:20px}
+.pages{margin-right:auto}
+.account{padding-left:18px;border-left:1px solid #879eaf55}
+.mast button,#themeBox button{font:800 15px/1.2 F0,N,sans-serif;min-height:44px;padding:0 15px;gap:8px;border-radius:14px;color:var(--ink);white-space:nowrap;transition:background .15s}
+.mast button[hidden]{display:none}
+.mast svg{width:20px;height:20px}
+.mast .wordmark{font:700 28px/1 F1,N,sans-serif;letter-spacing:-1px;color:var(--brand);gap:0;padding:0;margin-right:clamp(4px,3vw,56px)}
+.wordmark span{color:var(--ink)}
+.wordmark svg{width:42px;height:42px;color:var(--main);margin-right:10px;transform:rotate(-7deg)}
+.mast .active,.mast button:not(.wordmark):hover,#themeBox button:hover,#themeBox [aria-pressed=true]{color:var(--brand);background:color-mix(in srgb,var(--main) 10%,var(--card))}
+.mast #signup{color:var(--on);background:var(--main);padding:0 21px;box-shadow:0 3px 0 color-mix(in srgb,var(--main) 72%,black)}
+.mast #signup:hover{filter:brightness(.93)}
+#choose:after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);margin-left:3px}
+#themeBox{background:var(--card);color:var(--ink);padding:20px;width:min(92%,410px);max-height:90dvh}
+#themeBox::backdrop{background:#06192e85}
+#themeBox>div{justify-content:space-between;font:900 22px F0,N;margin:0 0 12px 8px}
+#themeBox>div button{font-size:24px;width:44px}
+#themeBox .option{width:100%;padding:9px;gap:14px;justify-content:start;white-space:normal;text-align:left;margin-top:5px}
+.option img{width:25%;aspect-ratio:1.5;object-fit:cover;object-position:right;border-radius:9px}
+.option[aria-pressed=true]:after{content:'✓';margin-left:auto;font-size:20px}
+body #heading{font:950 28px/1.15 F0,N;letter-spacing:-.8px}
+#filters button,.tools label{min-height:42px}
+.tools input{font:750 16px F0,N;outline:none}
+.tools label:focus-within,body :focus-visible{outline:3px solid var(--main);outline-offset:3px}
+#grid article .go{display:flex;padding:0}
+#grid .heart{width:40px;height:40px}
+body.t3 dialog:not(#themeBox){color:#182e42}
+@media(max-width:1000px){
+.mast{display:grid;grid-template-columns:1fr auto;gap:6px;padding:10px 0}
+#choose{grid-area:1/2;justify-self:end;padding:0 8px}
+.mast .wordmark{justify-self:start;margin:0}
+.pages,.account{gap:4px}
+.account{border:0;padding:0}
+.mast button{padding:0 11px}
+}
+@media(max-width:560px){
+.mast{gap:6px 0}
+.mast button{padding:0 7px;font-size:14px;gap:5px}
+.mast .wordmark{font-size:clamp(18px,5.6vw,25px)}
+.wordmark svg{width:33px;height:33px;margin-right:6px}
+.mast #signup{padding:0 12px}
+#choose{font-size:13px}
+.mast .pages svg{width:17px}
+body #heading{font-size:21px}
+.tools label{max-width:41%;padding:8px}
+.tools input{min-width:0;width:100%}
+#filters{gap:7px}
+#filters button{font-size:13px;padding:7px 9px}
+#grid article:focus-within{outline:3px solid var(--main)}
+#grid article .go{display:block;position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0}
+#grid .heart{z-index:2}
+}
+@media(max-width:410px){.mast .pages svg{display:none}.mast button{font-size:13px;padding:0 5px}.mast #signup{padding:0 8px}}
+@media(max-width:355px){.mast button{font-size:12px;padding:0 4px}#choose svg{display:none}.mast #signup{padding:0 6px}}

@@ -25,3 +25,32 @@ function paintTheme(s=themeSettings){
 }
 themePicker.onchange=()=>{paintTheme();try{localStorage.setItem('ob-theme',themePicker.value)}catch{}};
 paintTheme();
+
+const chooser=document.querySelector('#themeBox');
+document.querySelector('#choose').onclick=()=>{
+  if(!chooser.querySelector('.option')){
+    for(const option of themePicker.options){
+      const button=document.createElement('button');
+      button.className='option';
+      button.value=option.value;
+      const preview=document.createElement('img');
+      preview.alt='';
+      preview.src='tema/'+option.value+'.webp';
+      button.append(preview,option.text);
+      button.onclick=()=>{
+        themePicker.value=button.value;
+        themePicker.onchange();
+        chooser.close();
+      };
+      chooser.append(button);
+    }
+  }
+  for(const item of chooser.querySelectorAll('.option'))
+    item.setAttribute('aria-pressed',item.value===themePicker.value);
+  chooser.showModal();
+  chooser.querySelector('[aria-pressed=true]').focus();
+};
+chooser.onclick=e=>{
+  const r=chooser.getBoundingClientRect();
+  if(e.target===chooser && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)) chooser.close();
+};
