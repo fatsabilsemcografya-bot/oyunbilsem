@@ -55,10 +55,8 @@ async function catalog() {
   if (!endpoint) return;
   try {
     const { site: s, games: list } = await api("catalog");
-    hero.querySelector("h1").innerHTML =
-      esc(s.headline) + "<br><strong>" + esc(s.accent) + "</strong>";
+    paintTheme(s);
     hero.classList.toggle("kids", s.banner === "sergi");
-    intro.textContent = s.intro;
     notice.textContent = s.notice;
     notice.hidden = !s.notice;
     games.splice(4);
@@ -226,7 +224,7 @@ function show(name, g = null) {
   if (name === "upload")
     html += `<form data-act="submit"><h3>${g ? "Düzeltilmiş sürümü gönder" : "Yeni oyun"}</h3><p>Yalnızca kimlik bilgileri ayıklanmış dosyaları gönder. Başlık, dosya içeriği, yorumlar ve kapağı tek tek kontrol et.</p>${field("Oyun adı", "title", g?.title || "")}${select("Kategori", "category", Object.fromEntries(cats.map((v, i) => [i, v]).slice(1)), g?.category || 8)}<label>Kapak · JPG, PNG veya WebP (en fazla 5 MB)<input name="cover" type="file" accept="image/png,image/jpeg,image/webp" ${g ? "" : "required"}></label><label>Oyun · tek HTML dosyası (en fazla 2 MB)<input name="body" type="file" accept=".html,.htm" required></label><p>Resim, ses, CSS ve JavaScript dosyaya gömülü olmalı. Oyun internet bağlantısı veya hesap gerektirmemeli.</p><label class="tick"><input type="checkbox" name="anonymous" required> Dosyada, kapakta veya başlıkta öğrenci bilgisi ve kişiyi tanımlayacak içerik bulunmadığını kontrol ettim.</label><label class="tick"><input type="checkbox" name="rights" required> Eser, temsil ve gerekli izinler kontrol edildi.</label><a href="izinler.html" target="_blank" rel="noopener">Yayın öncesi kontrol listesi</a>${submit("İncelemeye gönder")}</form>`;
   if (name === "edit")
-    html += `<form data-act="settings">${field("Ana başlık", "headline", s.headline, 32)}${field("Vurgulu satır", "accent", s.accent, 32)}${field("Açıklama", "intro", s.intro, 150)}<label>Duyuru (isteğe bağlı)<input name="notice" maxlength="180" value="${esc(s.notice)}"></label>${select("Kapak görseli", "banner", { evren: "Bilim ve sanat evreni", sergi: "Oyun tasarlayan öğrenciler" }, s.banner)}${select("Yayımlanmış oyun yoksa", "demos", { yes: "Örnek oyunları göster", no: "Sergi mesajı göster" }, s.demos ? "yes" : "no")}${submit("Değişiklikleri yayımla")}</form>`;
+    html += `<form data-act="settings">${field("Ana başlık", "headline", s.headline, 32)}${field("Vurgulu satır", "accent", s.accent, 32)}${field("Açıklama", "intro", s.intro, 150)}<label>Duyuru (isteğe bağlı)<input name="notice" maxlength="180" value="${esc(s.notice)}"></label>${select("Kapak görseli", "banner", { evren: "Seçilen temanın görseli", sergi: "Oyun tasarlayan öğrenciler" }, s.banner)}${select("Yayımlanmış oyun yoksa", "demos", { yes: "Örnek oyunları göster", no: "Sergi mesajı göster" }, s.demos ? "yes" : "no")}${submit("Değişiklikleri yayımla")}</form>`;
   if (name === "users")
     html +=
       `<h3>Onay bekleyen öğretmenler (${data.requests?.length || 0})</h3>` +
