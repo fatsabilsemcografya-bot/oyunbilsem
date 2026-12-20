@@ -610,3 +610,9 @@ form label,#page label,.tools label{grid-area:auto;margin:0}form:not(.entry){gri
 .empty{display:grid;gap:12px;justify-items:start}
 .entry .chip{font-weight:800}
 
+/* High-res brand logo in dialogs and dark sidebar */
+.seal img{display:block;height:48px;width:auto;max-width:100%;object-fit:contain}
+.seal-dark{background:#fff;padding:8px 12px;border-radius:14px;display:inline-flex;align-items:center;box-shadow:0 4px 14px #00000033}
+.seal-dark img{height:40px}
+
+
