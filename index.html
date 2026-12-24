@@ -125,6 +125,8 @@ choices.forEach(t=>button(t,b=>{if(t!==answer){perfect=false;b.style.background=
 #grid .share{position:absolute;z-index:2;top:12px;left:13px;width:40px;height:40px;padding:0;border-radius:50%;background:white;color:#173449;box-shadow:0 2px 8px #1234}
 #grid .share:hover{background:#e3f6ff}
 @media(max-width:740px){#grid .share{top:7px;left:7px}}
+#page button[data-go="deleteGame"]{color:#ad1828;background:#fff1f2;border:1px solid #edb6bc;min-height:42px}
+#page button[data-go="deleteGame"]:hover{background:#ad1828;color:white}
 #sharing{background:var(--card);color:var(--ink);padding:24px;text-align:left;width:min(420px,92%)}
 #sharing div{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #sharing button{min-height:44px;border-radius:12px;color:inherit;font:800 15px F0,N;padding:8px 12px}
@@ -178,4 +180,4 @@ function followGameLink(){
  play(i)
 }
 </script>
-<script src="ayar.js"></script><script src="tema/site.js?v=2"></script><script src="atolye.js?v=share1"></script></html>
+<script src="ayar.js"></script><script src="tema/site.js?v=2"></script><script src="atolye.js?v=delete1"></script></html>

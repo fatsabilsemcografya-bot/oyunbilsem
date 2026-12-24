@@ -393,6 +393,13 @@ async function run(req: Request) {
     return ok(await q.select("id").single());
   }
   check(admin);
+  if (a === "deleteGame") {
+    check(typeof b.id === "string" && typeof b.modified === "string" && b.confirmed === true);
+    const deleted = ok(await games().delete()
+      .eq("id", b.id).eq("modified", b.modified).select("id").maybeSingle());
+    check(deleted, "Oyun değişmiş veya silinmiş. Listeyi yenileyip tekrar kontrol et.");
+    return deleted;
+  }
   if (a === "settings") {
     const { headline, accent, intro, notice, banner, demos } = b;
     return ok(

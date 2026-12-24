@@ -305,7 +305,7 @@ function rows(list) {
         let i = data.games.indexOf(g),
           mine = g.owner === data.me.id;
         let review = data.me.role === "admin";
-        return `<div class="entry"><img alt="" src="${esc(g.cover)}"><div class="grow"><b>${esc(g.title)}</b><small>${esc(g.team)} · ${cats[g.category]} · ${new Date(g.modified).toLocaleDateString("tr-TR")}</small>${g.valid_until ? "<small>İzin sonu " + esc(g.valid_until) + " · " + esc(g.permit_code) + "</small>" : ""}${g.feedback ? "<p>" + esc(g.feedback) + "</p>" : ""}</div><span class="chip ${g.state}">${states[g.state]}</span>${action("preview", "Oyna", i)}${mine && g.state === "revision" ? action("replace", "Düzenle", i) : ""}${review && g.state !== "revision" ? action("review", "İncele", i) : ""}</div>`;
+        return `<div class="entry"><img alt="" src="${esc(g.cover)}"><div class="grow"><b>${esc(g.title)}</b><small>${esc(g.team)} · ${cats[g.category]} · ${new Date(g.modified).toLocaleDateString("tr-TR")}</small>${g.valid_until ? "<small>İzin sonu " + esc(g.valid_until) + " · " + esc(g.permit_code) + "</small>" : ""}${g.feedback ? "<p>" + esc(g.feedback) + "</p>" : ""}</div><span class="chip ${g.state}">${states[g.state]}</span>${action("preview", "Oyna", i)}${mine && g.state === "revision" ? action("replace", "Düzenle", i) : ""}${review && g.state !== "revision" ? action("review", "İncele", i) : ""}${review ? action("deleteGame", "Sil", i) : ""}</div>`;
       })
       .join("") ||
     `<div class="empty"><span>Burada henüz oyun yok.</span>${data.me.role === "student" ? "" : action("upload", "＋ Oyun yükle")}</div>`
@@ -386,11 +386,26 @@ function show(name, g = null) {
       ));
   panel.scrollTop = 0;
 }
-panel.addEventListener("click", (e) => {
+panel.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-go]");
   if (!b) return;
   const { go, idx } = b.dataset,
     g = data.games[idx];
+  if (go === "deleteGame") {
+    if (data.me.role !== "admin" || !g || b.disabled) return;
+    if (!confirm("“" + g.title + "” oyununu kalıcı olarak silmek istiyor musun?\n\nOyun kaydı ve kapak silinecek, paylaşım bağlantısı çalışmayacak. Bu işlem geri alınamaz.")) return;
+    b.disabled = true;
+    let deleted = false;
+    try {
+      await api("deleteGame", {id:g.id, modified:g.modified, confirmed:true});
+      deleted = true;
+      await loadPanel("projects");
+      setToast("Oyun silindi.", "ok");
+    } catch (err) {
+      setToast(deleted ? "Oyun silindi. Listeyi görmek için sayfayı yenile." : msg(err), "error");
+    } finally { b.disabled = false; }
+    return;
+  }
   if (go === "preview") return openGame(g, true);
   if (go === "replace") return show("upload", g);
   if (go === "review") {
