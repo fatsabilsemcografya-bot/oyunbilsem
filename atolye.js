@@ -602,7 +602,7 @@ page.onsubmit = async (e) => {
   }
 };
 if (token()) enter.textContent = "Panelim";
-catalog();
+catalog().then(()=>{followGameLink();window.addEventListener("hashchange",followGameLink)});
 
 signup.onclick = () => {
   teacherForm.hidden = false;

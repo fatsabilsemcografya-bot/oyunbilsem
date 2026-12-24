@@ -53,7 +53,7 @@ grid.innerHTML=games.map(([n,c,url,img,team],i)=>{
 if(!pool.includes(i))return '' 
 let liked=likes.includes(n)
 if(favorites&&!liked||category&&category!=c||!(n+' '+cats[c]+' '+(team||'')).toLocaleLowerCase('tr').includes(search.value.toLocaleLowerCase('tr')))return ''
-return `<article onclick="play(${i})"><div class="pic" style="${img?'background:url('+esc(img)+') center/cover':'background-position:'+i%2*100+'% '+Math.floor(i/2)*100+'%'}"></div><button aria-label="${esc(n)} favori" aria-pressed="${liked}" class="heart ${liked?'liked':''}" onclick="event.stopPropagation();toggle(${i})"><!-- @license lucide-static v1.93.0 - ISC --> <svg   class="lucide lucide-heart"   xmlns="http://www.w3.org/2000/svg"   width="24"   height="24"   viewBox="0 0 24 24"   fill="none"   stroke="currentColor"   stroke-width="2"   stroke-linecap="round"   stroke-linejoin="round" >   <path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /> </svg> </button><div class="info"><small style="color:${['','#087969','#ba5300','#1464c4','#25803a'][c]}">${cats[c]}</small><h3><button style="padding:0">${esc(n)}</button></h3><div class="credit">${esc(team|| (url?"Atölye oyunu":"Örnek oyun"))}</div></div><button aria-label="${esc(n)} oyna" class="go title" style="justify-content:center"><!-- @license lucide-static v1.93.0 - ISC --> <svg   class="lucide lucide-play"   xmlns="http://www.w3.org/2000/svg"   width="24"   height="24"   viewBox="0 0 24 24"   fill="none"   stroke="currentColor"   stroke-width="2"   stroke-linecap="round"   stroke-linejoin="round" >   <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /> </svg> </button></article>`
+return `<article onclick="play(${i})"><div class="pic" style="${img?'background:url('+esc(img)+') center/cover':'background-position:'+i%2*100+'% '+Math.floor(i/2)*100+'%'}"></div><button class="share" title="Oyunu paylaş" aria-label="${esc(n)} oyununu paylaş" aria-haspopup="dialog" onclick="event.stopPropagation();shareGame(${i})"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button><button aria-label="${esc(n)} favori" aria-pressed="${liked}" class="heart ${liked?'liked':''}" onclick="event.stopPropagation();toggle(${i})"><!-- @license lucide-static v1.93.0 - ISC --> <svg   class="lucide lucide-heart"   xmlns="http://www.w3.org/2000/svg"   width="24"   height="24"   viewBox="0 0 24 24"   fill="none"   stroke="currentColor"   stroke-width="2"   stroke-linecap="round"   stroke-linejoin="round" >   <path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /> </svg> </button><div class="info"><small style="color:${['','#087969','#ba5300','#1464c4','#25803a'][c]}">${cats[c]}</small><h3><button style="padding:0">${esc(n)}</button></h3><div class="credit">${esc(team|| (url?"Atölye oyunu":"Örnek oyun"))}</div></div><button aria-label="${esc(n)} oyna" class="go title" style="justify-content:center"><!-- @license lucide-static v1.93.0 - ISC --> <svg   class="lucide lucide-play"   xmlns="http://www.w3.org/2000/svg"   width="24"   height="24"   viewBox="0 0 24 24"   fill="none"   stroke="currentColor"   stroke-width="2"   stroke-linecap="round"   stroke-linejoin="round" >   <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /> </svg> </button></article>`
 }).join('')||'<div class="grid-empty"><p>Oyun bulunamadı.</p><button class="primary" onclick="reset()">Tüm oyunlar</button></div>'
 }
 function toggle(i){let n=games[i][0];likes=likes.includes(n)?likes.filter(x=>x!=n):likes.concat(n);try{localStorage.likes=JSON.stringify(likes)}catch{};render()}
@@ -121,4 +121,61 @@ choices.forEach(t=>button(t,b=>{if(t!==answer){perfect=false;b.style.background=
 <form id="signin"><label>E-posta<input name="email" required type="email" autocomplete="username"></label><label>Parola<input name="password" type="password" required autocomplete="current-password"></label><button class="login">Giriş yap</button></form>
 <div id="authError" role="alert"></div><p><a href="dene.html">Öğrenci atölyesi</a> · <a href="kvkk.html">KVKK</a> · <a href="kullanim.html">Kullanım koşulları</a></p></dialog>
 <div id="panel" hidden><aside><div class="seal seal-dark"><img src="logo/oynayabilsem-header.webp" alt="OynayaBİLSEM.com" width="1168" height="351"></div><div id="identity"></div><div id="menu"></div><button id="back">← Sergiye dön</button><a href="kvkk.html" target="_blank" rel="noopener" style="color:white;display:inline-block;margin:12px">KVKK ve haklar</a><button id="logout">Oturumu kapat</button></aside><div class="desk"><div id="toast" role="status"></div><div id="page"></div></div></div>
-<script src="ayar.js"></script><script src="tema/site.js?v=2"></script><script src="atolye.js?v=fix3"></script></html>
+<style>
+#grid .share{position:absolute;z-index:2;top:12px;left:13px;width:40px;height:40px;padding:0;border-radius:50%;background:white;color:#173449;box-shadow:0 2px 8px #1234}
+#grid .share:hover{background:#e3f6ff}
+@media(max-width:740px){#grid .share{top:7px;left:7px}}
+#sharing{background:var(--card);color:var(--ink);padding:24px;text-align:left;width:min(420px,92%)}
+#sharing div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#sharing button{min-height:44px;border-radius:12px;color:inherit;font:800 15px F0,N;padding:8px 12px}
+#sharing #copyLink{background:var(--main);color:var(--on)}
+#sharing input{width:100%;border:1px solid #929eac;color:inherit;background:transparent;border-radius:10px;font:700 16px F0,N;padding:12px;margin:10px 0 16px}
+#sharing [hidden]{display:none}
+#sharing h2{font:900 22px F0,N}
+#sharing p{margin:6px 0;font:750 16px F0,N;overflow-wrap:anywhere}
+#sharing output{display:block;margin-top:10px;font-size:14px}
+</style>
+<dialog id="sharing" aria-labelledby="shareTitle">
+<div><h2 id="shareTitle">Oyunu paylaş</h2><button aria-label="Kapat" onclick="sharing.close()">✕</button></div>
+<p id="sharedName"></p>
+<input id="gameLink" aria-label="Oyun bağlantısı" readonly onclick="this.select()">
+<div><button id="copyLink">Bağlantıyı kopyala</button><button id="sendLink" hidden>Paylaş</button></div>
+<output id="shareResult" aria-live="polite"></output>
+</dialog>
+<script>
+function gameKey(i){return games[i][5]?.id || 'ornek-'+i}
+function shareGame(i){
+ const link=new URL(location.pathname,location.origin)
+ link.hash='oyun/'+encodeURIComponent(gameKey(i))
+ const title=games[i][0]
+ sharedName.textContent=title
+ gameLink.value=link.href
+ shareResult.textContent=''
+ sendLink.hidden=!navigator.share
+ sendLink.onclick=async()=>{
+   try{await navigator.share({title,url:link.href})}
+   catch(e){if(e.name!=='AbortError')shareResult.textContent='Bağlantıyı kopyalayıp paylaşabilirsin.'}
+ }
+ copyLink.onclick=async()=>{
+   try{await navigator.clipboard.writeText(link.href);shareResult.textContent='Bağlantı kopyalandı.'}
+   catch{gameLink.focus();gameLink.select();shareResult.textContent='Seçili bağlantıyı kopyala.'}
+ }
+ sharing.showModal()
+ copyLink.focus()
+}
+function followGameLink(){
+ if(!location.hash.startsWith('#oyun/'))return
+ const i=pool.find(k=>encodeURIComponent(gameKey(k))===location.hash.slice(6))
+ if(i===undefined){
+   notice.hidden=false
+   notice.textContent='Bu oyun şu anda yayında değil. Diğer oyunları keşfedebilirsin.'
+   return
+ }
+ const player=i<4?modal:stage
+ player.addEventListener('close',()=>{
+   if(location.hash.startsWith('#oyun/'))history.replaceState(null,'',location.pathname+location.search)
+ },{once:true})
+ play(i)
+}
+</script>
+<script src="ayar.js"></script><script src="tema/site.js?v=2"></script><script src="atolye.js?v=share1"></script></html>
