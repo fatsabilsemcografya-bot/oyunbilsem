@@ -233,7 +233,7 @@ async function run(req: Request) {
     a = b.action;
   if (a === "register") return register(b);
   if (a === "activate") return activate(b);
-  const cols = "id,title,category,team,cover,modified";
+  const cols = "id,title,category,team,cover,modified,slug";
   if (a === "catalog")
     return {
       site: ok(await site().select().single()),

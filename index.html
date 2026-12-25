@@ -145,7 +145,10 @@ choices.forEach(t=>button(t,b=>{if(t!==answer){perfect=false;b.style.background=
 <output id="shareResult" aria-live="polite"></output>
 </dialog>
 <script>
-function gameKey(i){return games[i][5]?.id || 'ornek-'+i}
+function legacyKey(i){return games[i][5]?.id || 'ornek-'+i}
+function gameKey(i){
+ return games[i][5]?.slug || ['panda-eslestir','sayi-dizisi','farkliyi-bul','baskent-avi'][i] || legacyKey(i)
+}
 function shareGame(i){
  const link=new URL(location.pathname,location.origin)
  link.hash='oyun/'+encodeURIComponent(gameKey(i))
@@ -167,7 +170,8 @@ function shareGame(i){
 }
 function followGameLink(){
  if(!location.hash.startsWith('#oyun/'))return
- const i=pool.find(k=>encodeURIComponent(gameKey(k))===location.hash.slice(6))
+ const key=location.hash.slice(6)
+ const i=pool.find(k=>gameKey(k)===key || legacyKey(k)===key)
  if(i===undefined){
    notice.hidden=false
    notice.textContent='Bu oyun şu anda yayında değil. Diğer oyunları keşfedebilirsin.'
